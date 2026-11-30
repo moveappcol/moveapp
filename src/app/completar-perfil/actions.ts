@@ -12,6 +12,7 @@ import {
 } from "@/lib/documento";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { rutaInternaSegura } from "@/lib/perfil";
 
 export async function saveCompletarPerfil(_prevState: { error: string } | null, formData: FormData) {
   const { userId } = await auth();
@@ -80,5 +81,13 @@ export async function saveCompletarPerfil(_prevState: { error: string } | null, 
     marketingAceptado,
   });
 
+  // "perfil=completo" dispara el evento de registro de Meta (ver
+  // RegistrationTracker) donde sea que siga la persona.
+  const volver = rutaInternaSegura(formData.get("volver"));
+  if (volver) {
+    const url = new URL(volver, "http://x");
+    url.searchParams.set("perfil", "completo");
+    redirect(url.pathname + url.search);
+  }
   redirect("/?perfil=completo");
 }

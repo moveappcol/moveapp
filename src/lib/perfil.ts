@@ -17,7 +17,7 @@ import { getGymByManagerEmail } from "./gyms";
  * en un loop: lo mandábamos a completar un perfil que nunca iba a llenar,
  * y cualquier link que probara para salir (como el logo, que manda a "/")
  * lo devolvía al mismo sitio — confirmado en producción. */
-export async function requireCompleteProfileIfSignedIn(): Promise<void> {
+export async function requireCompleteProfileIfSignedIn(volverA?: string): Promise<void> {
   const { userId } = await auth();
   if (!userId) return;
 
@@ -30,6 +30,16 @@ export async function requireCompleteProfileIfSignedIn(): Promise<void> {
 
   const account = await getUserCreditsByEmail(email);
   if (!account?.perfilCompleto) {
-    redirect("/completar-perfil");
+    redirect(volverA ? `/completar-perfil?volver=${encodeURIComponent(volverA)}` : "/completar-perfil");
   }
+}
+
+/** `volver` de /completar-perfil — a dónde seguir después de llenar el
+ * perfil (ej. la compra de créditos sueltos que se dejó a medias). Solo
+ * rutas de este mismo sitio: cualquier otra cosa se ignora, para que nadie
+ * pueda armar un link que mande a otro dominio después del registro. */
+export function rutaInternaSegura(ruta: unknown): string | null {
+  if (typeof ruta !== "string") return null;
+  if (!ruta.startsWith("/") || ruta.startsWith("//") || ruta.includes("\\")) return null;
+  return ruta;
 }

@@ -133,7 +133,7 @@ export default async function PlansSection() {
             {t.creditosSueltosBody(formatCOP(PRECIO_CREDITO_SUELTO), MINIMO_CREDITOS_SUELTOS)}
           </p>
           <Link
-            href={userId ? "/creditos-sueltos" : "/crear-cuenta"}
+            href="/creditos-sueltos"
             className="mt-4 inline-block rounded-full bg-move-green px-5 py-2.5 font-heading text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             {t.creditosSueltosCta}

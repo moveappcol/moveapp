@@ -21,10 +21,12 @@ function maxBirthDate(): string {
 export default function CompletarPerfilForm({
   defaultNombre,
   defaultApellido,
+  volver,
   t,
 }: {
   defaultNombre: string;
   defaultApellido: string;
+  volver: string | null;
   t: Dictionary["completarPerfil"]["form"];
 }) {
   const [state, formAction, isPending] = useActionState<{ error: string } | null, FormData>(
@@ -34,6 +36,7 @@ export default function CompletarPerfilForm({
 
   return (
     <form action={formAction} className="space-y-4">
+      {volver && <input type="hidden" name="volver" value={volver} />}
       <label className="block">
         <span className={labelClass}>{t.nombre}</span>
         <input type="text" name="nombre" required defaultValue={defaultNombre} className={inputClass} />

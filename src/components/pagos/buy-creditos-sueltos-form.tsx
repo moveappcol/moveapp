@@ -6,6 +6,7 @@ import { buyCreditosSueltos } from "@/app/pagos/actions";
 import { checkPagoStatus } from "@/app/suscripcion/actions";
 import { formatCOP, precioCreditosSueltos, MINIMO_CREDITOS_SUELTOS } from "@/lib/credits-pricing";
 import CardFields from "./card-fields";
+import CantidadCreditosSueltos from "./cantidad-creditos-sueltos";
 import { MetodoPagoToggle, NequiFields, tokenizarNequi, type MetodoPago } from "./metodo-pago";
 import ApprovedModal from "./approved-modal";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -22,11 +23,13 @@ export default function BuyCreditosSueltosForm({
   permalinkAcceptance,
   permalinkPersonalAuth,
   locale,
+  cantidadInicial,
 }: {
   publicKey: string;
   permalinkAcceptance: string;
   permalinkPersonalAuth: string;
   locale: Locale;
+  cantidadInicial: number;
 }) {
   const t = getDictionary(locale).pagos;
   const router = useRouter();
@@ -37,7 +40,7 @@ export default function BuyCreditosSueltosForm({
   const submittingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [cantidad, setCantidad] = useState(MINIMO_CREDITOS_SUELTOS);
+  const [cantidad, setCantidad] = useState(Math.max(MINIMO_CREDITOS_SUELTOS, cantidadInicial));
   const precio = precioCreditosSueltos(cantidad);
 
   const [number, setNumber] = useState("");
@@ -49,10 +52,6 @@ export default function BuyCreditosSueltosForm({
   const [metodo, setMetodo] = useState<MetodoPago>("tarjeta");
   const [telefonoNequi, setTelefonoNequi] = useState("");
   const [esperandoNequi, setEsperandoNequi] = useState(false);
-
-  function ajustarCantidad(delta: number) {
-    setCantidad((prev) => Math.max(MINIMO_CREDITOS_SUELTOS, prev + delta));
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -156,34 +155,7 @@ export default function BuyCreditosSueltosForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-move-green/10 bg-white p-6">
-      <label className="block">
-        <span className="font-heading text-sm font-medium text-move-green">
-          {t.creditosSueltos.cantidadLabel}
-        </span>
-        <div className="mt-2 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => ajustarCantidad(-1)}
-            disabled={cantidad <= MINIMO_CREDITOS_SUELTOS}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-move-green/20 font-heading text-lg font-semibold text-move-green transition-colors hover:border-move-green disabled:opacity-40"
-          >
-            −
-          </button>
-          <span className="w-10 text-center font-heading text-lg font-bold text-move-green">
-            {cantidad}
-          </span>
-          <button
-            type="button"
-            onClick={() => ajustarCantidad(1)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-move-green/20 font-heading text-lg font-semibold text-move-green transition-colors hover:border-move-green"
-          >
-            +
-          </button>
-          <span className="font-heading text-lg font-bold text-move-coral">
-            {t.creditosSueltos.total(formatCOP(precio))}
-          </span>
-        </div>
-      </label>
+      <CantidadCreditosSueltos cantidad={cantidad} setCantidad={setCantidad} t={t.creditosSueltos} />
 
       <MetodoPagoToggle metodo={metodo} setMetodo={setMetodo} />
 

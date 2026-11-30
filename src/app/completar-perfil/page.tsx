@@ -1,11 +1,17 @@
 import { redirect } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getUserCreditsByEmail } from "@/lib/users";
+import { rutaInternaSegura } from "@/lib/perfil";
 import CompletarPerfilForm from "@/components/perfil/completar-perfil-form";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 
-export default async function CompletarPerfilPage() {
+export default async function CompletarPerfilPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const volver = rutaInternaSegura((await searchParams).volver);
   const { userId } = await auth();
   if (!userId) redirect("/iniciar-sesion");
 
@@ -15,7 +21,7 @@ export default async function CompletarPerfilPage() {
   const email = user?.primaryEmailAddress?.emailAddress;
   if (email) {
     const account = await getUserCreditsByEmail(email);
-    if (account?.perfilCompleto) redirect("/");
+    if (account?.perfilCompleto) redirect(volver ?? "/");
   }
 
   return (
@@ -27,6 +33,7 @@ export default async function CompletarPerfilPage() {
         <CompletarPerfilForm
           defaultNombre={user?.firstName ?? ""}
           defaultApellido={user?.lastName ?? ""}
+          volver={volver}
           t={t.form}
         />
       </div>

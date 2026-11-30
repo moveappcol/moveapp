@@ -30,6 +30,7 @@ vi.mock("@/lib/pruebas", () => ({
   crearPrueba: vi.fn().mockResolvedValue({ id: "p1", fechaFin: "2026-11-01T00:00:00.000Z" }),
 }));
 vi.mock("@/lib/subscriptions", () => ({ upsertSubscription: vi.fn(), trackPruebaSubscription: vi.fn() }));
+vi.mock("@/lib/creditos-prueba", () => ({ creditosQuedanDePrueba: vi.fn().mockResolvedValue(16) }));
 
 import { chargeWithPaymentSource } from "@/lib/wompi";
 import { claimPagoAprobado } from "@/lib/pagos";

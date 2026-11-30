@@ -5,6 +5,7 @@ vi.mock("@/lib/airtable", () => ({
   getAirtableBase: vi.fn(),
   escapeFormulaValue: (v: string) => v,
 }));
+vi.mock("@/lib/creditos-prueba", () => ({ creditosQuedanDePrueba: vi.fn().mockResolvedValue(16) }));
 
 import { getAirtableBase } from "@/lib/airtable";
 import { crearPrueba } from "@/lib/pruebas";

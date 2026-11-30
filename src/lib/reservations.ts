@@ -12,8 +12,8 @@ import {
   reservationsAreOpen,
   reservationsOpenLabel,
 } from "./gyms";
-import { getPruebaActivaByEmail } from "./pruebas";
-import { getSubscriptionByEmail } from "./subscriptions";
+import { getPruebaActivaByEmail, type Prueba } from "./pruebas";
+import { creditosQuedanDePrueba } from "./creditos-prueba";
 import {
   sendLowRatingAlertEmail,
   sendNewReservationEmail,
@@ -349,10 +349,21 @@ async function countMonthlyReservationsAtGym(
  * vivía por reserva — ya no se lee: el Tipo A/B es del cupo de la clase
  * (ver TipoClase en classes.ts), no de cada persona que la reserva.
  */
+/** Créditos del saldo que NO son de la Prueba UNIQUE activa (sueltos,
+ * regalos, referidos…) — con esos sí se pueden reservar Experiencias
+ * durante la Prueba (ver creditosQuedanDePrueba). */
+async function creditosFueraDePrueba(prueba: Prueba, saldo: number): Promise<number> {
+  return Math.max(0, saldo - (await creditosQuedanDePrueba(prueba)));
+}
+
+const MENSAJE_EXPERIENCIA_CON_PRUEBA =
+  "Los créditos de la Prueba UNIQUE no sirven para Experiencias. Compra créditos sueltos o accede a uno de nuestros planes para reservarla.";
+
 /** Requisitos para entrar a una lista de espera — los mismos de reservar
  * (ver createReservation) que dependen de la persona y no del cupo:
  * créditos suficientes para esa clase, cédula registrada, acceso al gimnasio
- * por género y, si es una Experiencia, suscripción mensual activa.
+ * por género y, si es una Experiencia durante la Prueba UNIQUE, créditos
+ * suficientes que no sean de la Prueba.
  * Sin esto, cualquiera recién registrado y sin comprar nada podía meterse a
  * la fila (el gimnasio la veía en su panel y le llegaba el correo), aunque
  * después nunca se le iba a poder concretar la reserva al tocarle el turno. */
@@ -391,19 +402,18 @@ export async function validarEntradaListaEspera(params: {
   if (gym && !canAccessGymByGenero(gym.genero, account.genero)) {
     return { ok: false, error: "Este gimnasio no está disponible para tu perfil." };
   }
-  // Clases regulares: basta con tener créditos suficientes (sean de un plan,
-  // de la Prueba o sueltos). Experiencias: solo con suscripción mensual
-  // activa — ni la Prueba ni los créditos sueltos alcanzan, igual que al
-  // reservar.
+  // Basta con tener créditos suficientes (sean de un plan o sueltos). La
+  // única excepción son las Experiencias durante la Prueba UNIQUE, igual
+  // que al reservar.
   if (gym && esGimnasioDeExperiencias(gym.name)) {
-    const [pruebaActiva, subscription] = await Promise.all([
-      getPruebaActivaByEmail(params.userEmail),
-      getSubscriptionByEmail(params.userEmail),
-    ]);
-    if (pruebaActiva || subscription?.estado !== "Activa") {
+    const pruebaActiva = await getPruebaActivaByEmail(params.userEmail);
+    if (
+      pruebaActiva &&
+      (await creditosFueraDePrueba(pruebaActiva, account.credits)) < params.claseCredits
+    ) {
       return {
         ok: false,
-        error: "El plan que tienes no te permite reservar esta experiencia. Accede a uno de nuestros planes para poder hacerlo.",
+        error: MENSAJE_EXPERIENCIA_CON_PRUEBA,
         code: "experiencia_requiere_plan",
       };
     }
@@ -470,23 +480,16 @@ export async function createReservation(params: ReservationParams): Promise<Book
   }
 
   // Las Experiencias (eventos especiales, cupos limitados — ver
-  // esGimnasioDeExperiencias en gyms.ts) son solo para quien ya es
-  // suscriptor real de un plan mensual: con la Prueba UNIQUE o créditos
-  // sueltos solo se pueden reservar clases regulares. No hay un campo que
-  // marque "estos créditos vienen de sueltos" (es un solo saldo
-  // compartido, ver users.ts) — se infiere por descarte: si no tiene una
-  // Suscripcion con Estado "Activa" (y no es porque está en plena Prueba,
-  // que igual queda bloqueada), sus créditos son de sueltos o de un plan
-  // ya vencido/cancelado.
+  // esGimnasioDeExperiencias en gyms.ts) se reservan con créditos de un
+  // plan o con créditos sueltos, pero no con los de la Prueba UNIQUE: si la
+  // tiene activa, solo cuentan los créditos que no son de la Prueba (ver
+  // creditosFueraDePrueba).
   if (gym && esGimnasioDeExperiencias(gym.name)) {
-    const [pruebaActiva, subscription] = await Promise.all([
-      getPruebaActivaByEmail(userEmail),
-      getSubscriptionByEmail(userEmail),
-    ]);
-    if (pruebaActiva || subscription?.estado !== "Activa") {
+    const pruebaActiva = await getPruebaActivaByEmail(userEmail);
+    if (pruebaActiva && (await creditosFueraDePrueba(pruebaActiva, account.credits)) < claseCredits) {
       return {
         ok: false,
-        error: "El plan que tienes no te permite reservar esta experiencia. Accede a uno de nuestros planes para poder hacerlo.",
+        error: MENSAJE_EXPERIENCIA_CON_PRUEBA,
         code: "experiencia_requiere_plan",
       };
     }

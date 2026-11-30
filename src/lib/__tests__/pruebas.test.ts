@@ -6,9 +6,11 @@ vi.mock("@/lib/airtable", () => ({
   escapeFormulaValue: (v: string) => v,
 }));
 vi.mock("@/lib/subscriptions", () => ({ setPruebaSubscriptionEstado: vi.fn() }));
+vi.mock("@/lib/creditos-prueba", () => ({ creditosQuedanDePrueba: vi.fn().mockResolvedValue(16) }));
 
 import { getAirtableBase } from "@/lib/airtable";
 import { setPruebaSubscriptionEstado } from "@/lib/subscriptions";
+import { creditosQuedanDePrueba } from "@/lib/creditos-prueba";
 import {
   esElegibleParaPrueba,
   getDuePruebas,
@@ -233,14 +235,29 @@ describe("expirarCreditosDePruebasVencidas", () => {
     const { procesados } = await expirarCreditosDePruebasVencidas();
 
     expect(procesados).toBe(1);
-    // deductCreditsByEmail resta los 16 originales, con piso en 0 — no los
-    // 10 que de verdad le quedaban, mismo criterio que
-    // expirarCreditosReferidoVencidos en referidos.ts.
+    // Le quedan los 16 de la Prueba sin usar: se restan con piso en 0.
     expect(usuarios.update).toHaveBeenCalledWith([{ id: "u1", fields: { Creditos: 0 } }]);
     expect(Prueba.update).toHaveBeenCalledWith(
       [{ id: "p1", fields: { CreditosVencidos: true } }],
       expect.anything()
     );
+  });
+
+  it("solo resta lo que queda de la Prueba, no los créditos sueltos comprados aparte", async () => {
+    const cancelada = fakeRecord("p1", {
+      Correo: "ana@test.com",
+      Estado: "Cancelada",
+      FechaFin: new Date(Date.now() - 60_000).toISOString(),
+      CreditosOtorgados: 16,
+    });
+    // Usó 10 de la Prueba (le quedan 6) y compró 9 sueltos: saldo 15.
+    (creditosQuedanDePrueba as ReturnType<typeof vi.fn>).mockResolvedValueOnce(6);
+    const usuario = fakeRecord("u1", { Correo: "ana@test.com", Creditos: 15 });
+    const { usuarios } = setBase({ Prueba: fakeTable([cancelada]), usuarios: fakeTable([usuario]) });
+
+    await expirarCreditosDePruebasVencidas();
+
+    expect(usuarios.update).toHaveBeenCalledWith([{ id: "u1", fields: { Creditos: 9 } }]);
   });
 
   it("no vuelve a vencer una prueba ya marcada CreditosVencidos (idempotente)", async () => {

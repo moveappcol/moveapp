@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fakeTable, fakeBase } from "./airtable-mock";
+import { fakeTable, fakeBase, fakeRecord } from "./airtable-mock";
 
 vi.mock("@/lib/airtable", () => ({
   getAirtableBase: vi.fn(),
@@ -24,7 +24,8 @@ vi.mock("@/lib/pruebas", () => ({ getPruebaActivaByEmail: vi.fn() }));
 vi.mock("@/lib/subscriptions", () => ({ getSubscriptionByEmail: vi.fn() }));
 vi.mock("@/lib/classes", () => ({
   getClaseById: vi.fn().mockResolvedValue(null),
-  precioEfectivo: vi.fn(),
+  getClaseByIdBasic: vi.fn(),
+  precioEfectivo: (clase: { credits: number }) => clase.credits,
   invalidateClasesCupos: vi.fn(),
   getAllClasesDeTodosLosGimnasios: vi.fn(),
 }));
@@ -45,7 +46,8 @@ vi.mock("@/lib/push", () => ({ sendPushNotification: vi.fn() }));
 vi.mock("@/lib/notificaciones", () => ({ crearNotificacion: vi.fn().mockResolvedValue(undefined) }));
 
 import { getAirtableBase } from "@/lib/airtable";
-import { getGymById } from "@/lib/gyms";
+import { getGymById, getGyms } from "@/lib/gyms";
+import { getClaseByIdBasic } from "@/lib/classes";
 import { getUserCreditsByEmail } from "@/lib/users";
 import { getPruebaActivaByEmail } from "@/lib/pruebas";
 import { getSubscriptionByEmail } from "@/lib/subscriptions";
@@ -77,19 +79,19 @@ const paramsBase = {
   fechaISO: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
 };
 
-describe("createReservation — Experiencias requieren plan activo", () => {
+describe("createReservation — Experiencias: plan o créditos sueltos, no créditos de la Prueba", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("bloquea a quien solo tiene la Prueba activa", async () => {
-    (getGymById as ReturnType<typeof vi.fn>).mockResolvedValue({
-      id: "gym1",
-      name: "UNIQUE Experiencias",
-      genero: "mixto",
-      bookingCutoffMinutes: 60,
-    });
+  const gymExperiencias = { id: "gym1", name: "UNIQUE Experiencias", genero: "mixto", bookingCutoffMinutes: 60 };
+  const pruebaActiva = { id: "p1", estado: "Activa", creditosOtorgados: 16, fechaInicio: "2026-11-20T00:00:00.000Z" };
+
+  it("bloquea a quien solo tiene los créditos de la Prueba activa", async () => {
+    setEmptyReservasBase();
+    (getGyms as ReturnType<typeof vi.fn>).mockResolvedValue({ gyms: [gymExperiencias] });
+    (getGymById as ReturnType<typeof vi.fn>).mockResolvedValue(gymExperiencias);
+    // 20 de saldo, 16 de la Prueba sin usar: solo 4 son de otra fuente y la experiencia vale 5.
     (getUserCreditsByEmail as ReturnType<typeof vi.fn>).mockResolvedValue(fakeAccount());
-    (getPruebaActivaByEmail as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "p1", estado: "Activa" });
-    (getSubscriptionByEmail as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    (getPruebaActivaByEmail as ReturnType<typeof vi.fn>).mockResolvedValue(pruebaActiva);
 
     const result = await createReservation(paramsBase);
 
@@ -97,7 +99,37 @@ describe("createReservation — Experiencias requieren plan activo", () => {
     if (!result.ok) expect(result.code).toBe("experiencia_requiere_plan");
   });
 
-  it("bloquea a quien solo tiene créditos sueltos (sin Suscripcion Activa ni Prueba)", async () => {
+  it("NO bloquea a quien tiene la Prueba activa y compró créditos sueltos suficientes", async () => {
+    setEmptyReservasBase();
+    (getGyms as ReturnType<typeof vi.fn>).mockResolvedValue({ gyms: [gymExperiencias] });
+    (getGymById as ReturnType<typeof vi.fn>).mockResolvedValue(gymExperiencias);
+    // 16 de la Prueba + 9 sueltos.
+    (getUserCreditsByEmail as ReturnType<typeof vi.fn>).mockResolvedValue({ ...fakeAccount(), credits: 25 });
+    (getPruebaActivaByEmail as ReturnType<typeof vi.fn>).mockResolvedValue(pruebaActiva);
+
+    const result = await createReservation(paramsBase);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("cuenta como gastados de la Prueba los créditos de las clases regulares ya reservadas", async () => {
+    // Usó 12 de la Prueba en una clase regular (queda 4) y compró 9 sueltos: saldo 13, 9 fuera de la Prueba.
+    (getAirtableBase as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+      fakeBase({ Reservas: fakeTable([fakeRecord("r1", { Clase: ["claseRegular"], Gimnasios: ["gymRegular"] })]) })
+    );
+    (getClaseByIdBasic as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "claseRegular", credits: 12 });
+    (getGyms as ReturnType<typeof vi.fn>).mockResolvedValue({ gyms: [gymExperiencias] });
+    (getGymById as ReturnType<typeof vi.fn>).mockResolvedValue(gymExperiencias);
+    (getUserCreditsByEmail as ReturnType<typeof vi.fn>).mockResolvedValue({ ...fakeAccount(), credits: 13 });
+    (getPruebaActivaByEmail as ReturnType<typeof vi.fn>).mockResolvedValue(pruebaActiva);
+
+    const result = await createReservation(paramsBase);
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("NO bloquea a quien solo tiene créditos sueltos (sin Suscripcion Activa ni Prueba)", async () => {
+    setEmptyReservasBase();
     (getGymById as ReturnType<typeof vi.fn>).mockResolvedValue({
       id: "gym1",
       name: "UNIQUE Experiencias",
@@ -110,8 +142,7 @@ describe("createReservation — Experiencias requieren plan activo", () => {
 
     const result = await createReservation(paramsBase);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.code).toBe("experiencia_requiere_plan");
+    expect(result.ok).toBe(true);
   });
 
   it("NO bloquea a un suscriptor real (Suscripcion Activa) en una Experiencia", async () => {

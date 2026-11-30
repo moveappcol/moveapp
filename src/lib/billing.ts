@@ -22,6 +22,7 @@ import {
   type DatosTarjetaRegalo,
 } from "./regalos";
 import { crearPrueba, type Prueba } from "./pruebas";
+import { creditosQuedanDePrueba } from "./creditos-prueba";
 import { upsertSubscription, trackPruebaSubscription } from "./subscriptions";
 import { TRIAL_PLAN, CREDIT_PLANS, creditosCompraPlan, formatCOP } from "./credits-pricing";
 
@@ -446,7 +447,8 @@ export async function chargeTrial(params: {
  * acreditar los 32 créditos del Starter, vence lo que haya sobrado de los
  * 16 de la prueba (nunca pasan al plan nuevo, como se prometió en el
  * checkout) — mismo deductCreditsByEmail que usa
- * expirarCreditosDePruebasVencidas para una prueba cancelada. */
+ * expirarCreditosDePruebasVencidas para una prueba cancelada, y que tampoco
+ * toca los sueltos que haya comprado aparte (ver creditosQuedanDePrueba). */
 export async function convertirPruebaAStarter(prueba: Prueba): Promise<ChargeResult> {
   const item = findCatalogItem("plan", STARTER_PLAN_ID);
   if (!item) return { ok: false, error: "Plan Starter desconocido." };
@@ -492,7 +494,7 @@ export async function convertirPruebaAStarter(prueba: Prueba): Promise<ChargeRes
 
   const credited = await claimPagoAprobado(reference, tx.id);
   if (credited) {
-    await deductCreditsByEmail(prueba.correo, prueba.creditosOtorgados);
+    await deductCreditsByEmail(prueba.correo, await creditosQuedanDePrueba(prueba));
     await addCreditsByEmail(prueba.correo, item.credits, true);
     await upsertSubscription({
       correo: prueba.correo,

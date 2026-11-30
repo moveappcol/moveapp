@@ -3,6 +3,7 @@ import { withLock } from "./server-cache";
 import { deductCreditsByEmail } from "./users";
 import { TRIAL_DURATION_DAYS } from "./credits-pricing";
 import { setPruebaSubscriptionEstado } from "./subscriptions";
+import { creditosQuedanDePrueba } from "./creditos-prueba";
 
 /**
  * Esquema en Airtable — tabla "Pruebas" (una fila por Prueba UNIQUE de 1
@@ -332,14 +333,15 @@ export async function marcarConvertida(id: string): Promise<void> {
  * cuenta se queda sin plan activo. Resta de una vez los créditos sobrantes
  * de la prueba (ya no hay FechaFin que esperar: esta prueba ya terminó sin
  * convertir), igual que hace expirarCreditosDePruebasVencidas con una
- * cancelada. */
+ * cancelada — solo los de la Prueba, no los sueltos que haya comprado
+ * aparte (ver creditosQuedanDePrueba). */
 export async function marcarCobroFallidoDefinitivo(prueba: Prueba, motivo: string): Promise<void> {
   const base = getAirtableBase();
   await base(PRUEBAS_TABLE).update(
     [{ id: prueba.id, fields: { Estado: "Cobro fallido", UltimoErrorCobro: motivo, CreditosVencidos: true } }],
     { typecast: true }
   );
-  await deductCreditsByEmail(prueba.correo, prueba.creditosOtorgados);
+  await deductCreditsByEmail(prueba.correo, await creditosQuedanDePrueba(prueba));
   await setPruebaSubscriptionEstado(prueba.correo, "Pago fallido");
 }
 
@@ -362,7 +364,8 @@ export async function marcarReembolsada(id: string): Promise<void> {
 
 /** Corre a diario: a las pruebas "Cancelada" que ya llegaron a su FechaFin
  * (conservaron créditos y acceso hasta ahí, como se prometió) se les resta
- * lo que les quede del saldo compartido — mismo patrón que
+ * lo que les quede de la Prueba (ver creditosQuedanDePrueba; los sueltos,
+ * regalos o referidos que tengan aparte no se tocan) — mismo patrón que
  * expirarCreditosReferidoVencidos en referidos.ts. CreditosVencidos evita
  * procesar la misma prueba dos veces si el cron se reintenta. */
 export async function expirarCreditosDePruebasVencidas(): Promise<{ procesados: number; fallos: string[] }> {
@@ -377,7 +380,7 @@ export async function expirarCreditosDePruebasVencidas(): Promise<{ procesados: 
   const fallos: string[] = [];
   for (const prueba of vencidas) {
     try {
-      await deductCreditsByEmail(prueba.correo, prueba.creditosOtorgados);
+      await deductCreditsByEmail(prueba.correo, await creditosQuedanDePrueba(prueba));
       await base(PRUEBAS_TABLE).update([{ id: prueba.id, fields: { CreditosVencidos: true } }], {
         typecast: true,
       });

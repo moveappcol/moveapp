@@ -23,6 +23,7 @@ import {
 } from "./regalos";
 import { crearPrueba, type Prueba } from "./pruebas";
 import { creditosQuedanDePrueba } from "./creditos-prueba";
+import { acreditarRenovacion } from "./renovacion-creditos";
 import { upsertSubscription, trackPruebaSubscription } from "./subscriptions";
 import { TRIAL_PLAN, CREDIT_PLANS, creditosCompraPlan, formatCOP } from "./credits-pricing";
 
@@ -203,6 +204,10 @@ export async function chargeSubscriptionPlan(params: {
    * renovación del cron. Durante Black Friday suma los créditos extra
    * (ver creditosCompraPlan); fuera de esas fechas no cambia nada. */
   compraNueva?: boolean;
+  /** Solo en la renovación mensual del cron: los créditos del plan no se
+   * acumulan, el saldo se reinicia (ver acreditarRenovacion). Lleva el
+   * ProximoCobro que se está cobrando, para saber cuándo empezó el ciclo. */
+  renovacion?: { proximoCobro: string | null };
 }): Promise<ChargeResult> {
   const item = findCatalogItem("plan", params.planId);
   if (!item) return { ok: false, error: "Plan desconocido." };
@@ -255,7 +260,15 @@ export async function chargeSubscriptionPlan(params: {
   // a cargo de acreditar, para no hacerlo dos veces.
   const credited = await claimPagoAprobado(reference, tx.id);
   if (credited) {
-    await addCreditsByEmail(params.correo, creditos, true, params.fechaInicio);
+    if (params.renovacion) {
+      await acreditarRenovacion({
+        correo: params.correo,
+        creditosPlan: creditos,
+        proximoCobro: params.renovacion.proximoCobro,
+      });
+    } else {
+      await addCreditsByEmail(params.correo, creditos, true, params.fechaInicio);
+    }
     await facturarCompra({
       correo: params.correo,
       sku: item.id,

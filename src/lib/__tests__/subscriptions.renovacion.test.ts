@@ -18,6 +18,7 @@ function sub(proximoCobro: string): Subscription {
     estado: "Activa",
     proximoCobro,
     planSiguiente: null,
+    creditosVencidos: false,
   };
 }
 

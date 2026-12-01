@@ -247,6 +247,22 @@ export async function addCreditsByEmail(
   ]);
 }
 
+/** Deja el saldo en un valor exacto y corre el vencimiento un mes desde
+ * hoy — para la renovación de un plan, que no suma a lo que sobró (ver
+ * acreditarRenovacion en renovacion-creditos.ts). */
+export async function setCreditsByEmail(email: string, amount: number): Promise<void> {
+  const base = getAirtableBase();
+  const existing = await getUserCreditsByEmail(email);
+  const vencimiento = oneMonthFrom(new Date().toISOString());
+  if (existing) {
+    await base(USUARIOS_TABLE).update([
+      { id: existing.recordId, fields: { Creditos: amount, Vencimiento: vencimiento } },
+    ]);
+    return;
+  }
+  await base(USUARIOS_TABLE).create([{ fields: { Correo: email, Creditos: amount, Vencimiento: vencimiento } }]);
+}
+
 /** Revierte los créditos de una compra que ya se había acreditado y luego
  * se anuló (ej. reembolso manual desde el dashboard de Wompi) — nunca deja
  * el saldo negativo. No toca "Vencimiento": revertir la fecha exacta de un

@@ -12,6 +12,10 @@ import { TRIAL_PLAN } from "./credits-pricing";
  *   - Estado               (selección: "Activa" | "Cancelada" | "Pago fallido")
  *   - ProximoCobro         (fecha)
  *   - PlanSiguiente        (texto — plan al que cambia en la próxima renovación, si aplica)
+ *   - CreditosVencidos     (casilla — true cuando el plan terminó sin renovarse
+ *      (cancelado o pago fallido) y ya se le quitaron los créditos del plan que
+ *      sobraron, ver vencerCreditosDePlanesTerminados; se desmarca al renovar
+ *      o al volver a suscribirse)
  */
 const SUSCRIPCIONES_TABLE = "Suscripciones";
 
@@ -25,6 +29,7 @@ export type Subscription = {
   estado: SubscriptionEstado;
   proximoCobro: string | null;
   planSiguiente: string | null;
+  creditosVencidos: boolean;
 };
 
 function mapRecordToSubscription(
@@ -39,6 +44,7 @@ function mapRecordToSubscription(
     estado: ((record.get("Estado") as string) ?? "Activa") as SubscriptionEstado,
     proximoCobro: (record.get("ProximoCobro") as string) ?? null,
     planSiguiente: (record.get("PlanSiguiente") as string) || null,
+    creditosVencidos: Boolean(record.get("CreditosVencidos")),
   };
 }
 
@@ -91,6 +97,9 @@ export async function upsertSubscription(params: {
       Estado: params.estado ?? "Activa",
       ProximoCobro: proximoCobro,
       PlanSiguiente: "",
+      // Solo se escribe si estaba marcada, así esto no depende de que la
+      // columna exista en Airtable.
+      ...(existing?.creditosVencidos ? { CreditosVencidos: false } : {}),
     };
     if (existing) {
       await base(SUSCRIPCIONES_TABLE).update([{ id: existing.id, fields }], { typecast: true });
@@ -152,6 +161,7 @@ export async function markSubscriptionRenewed(sub: Subscription): Promise<void> 
           Plan: plan,
           PlanSiguiente: "",
           ProximoCobro: oneMonthFrom(new Date().toISOString()),
+          ...(sub.creditosVencidos ? { CreditosVencidos: false } : {}),
         },
       },
     ],
@@ -214,4 +224,48 @@ export async function setPruebaSubscriptionEstado(
   await base(SUSCRIPCIONES_TABLE).update([{ id: existing.id, fields: { Estado: estado } }], {
     typecast: true,
   });
+}
+
+/** Planes que terminaron sin renovarse — cancelados, con pago fallido o un
+ * regalo que ya se acabó — cuyo último ciclo pagado (hasta ProximoCobro) ya
+ * pasó y a los que todavía no se les quitaron los créditos del plan que
+ * sobraron. Las de la Prueba UNIQUE no: esas las vence pruebas.ts. */
+export async function getPlanesTerminadosSinVencer(): Promise<Subscription[]> {
+  const base = getAirtableBase();
+  const records = await base(SUSCRIPCIONES_TABLE)
+    .select({ filterByFormula: `OR({Estado} = "Cancelada", {Estado} = "Pago fallido")` })
+    .all();
+  const today = new Date().toISOString().slice(0, 10);
+  return records
+    .map(mapRecordToSubscription)
+    .filter(
+      (sub) => sub.plan !== TRIAL_PLAN.id && !sub.creditosVencidos && sub.proximoCobro && sub.proximoCobro <= today
+    );
+}
+
+/** Marca que ya se vencieron los créditos de este plan terminado. Lanza si
+ * la columna CreditosVencidos no existe en Airtable — quien llama lo hace
+ * ANTES de quitar los créditos, así nunca se quitan dos veces. */
+export async function marcarCreditosVencidos(subId: string): Promise<void> {
+  const base = getAirtableBase();
+  await base(SUSCRIPCIONES_TABLE).update([{ id: subId, fields: { CreditosVencidos: true } }]);
+}
+
+/** Regalos de 2 o 3 meses: cada mes entregado corre un mes más el fin del
+ * plan, para que el vencimiento de créditos no lo dé por terminado antes de
+ * tiempo (ver entregarMesesDeRegalos). Solo toca la fila si no es una
+ * suscripción real activa. */
+export async function extenderPlanDeRegalo(correo: string, hastaISO: string): Promise<void> {
+  const base = getAirtableBase();
+  const existing = await getSubscriptionByEmail(correo);
+  if (!existing || existing.estado === "Activa" || existing.plan === TRIAL_PLAN.id) return;
+  await base(SUSCRIPCIONES_TABLE).update(
+    [
+      {
+        id: existing.id,
+        fields: { ProximoCobro: hastaISO.slice(0, 10), ...(existing.creditosVencidos ? { CreditosVencidos: false } : {}) },
+      },
+    ],
+    { typecast: true }
+  );
 }

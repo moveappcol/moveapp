@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDueActiveSubscriptions, markSubscriptionRenewed, markSubscriptionFailed } from "@/lib/subscriptions";
 import { chargeSubscriptionPlan } from "@/lib/billing";
+import { vencerCreditosDePlanesTerminados } from "@/lib/renovacion-creditos";
+import { sendOpsAlertEmail } from "@/lib/email";
+
+const OWNER_EMAIL = "gerencia@uniqueappcol.com";
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -21,6 +25,7 @@ export async function GET(req: NextRequest) {
       planId: planToCharge,
       paymentSourceId: sub.paymentSourceId,
       ownerRef: sub.id,
+      renovacion: { proximoCobro: sub.proximoCobro },
     });
 
     if (result.ok) {
@@ -41,5 +46,17 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ processed: due.length, approved, failed, pending });
+  // Después de cobrar: a los planes que terminaron sin renovarse (incluidos
+  // los que acaban de fallar arriba) se les vencen los créditos del plan
+  // que sobraron.
+  const vencidos = await vencerCreditosDePlanesTerminados();
+  if (vencidos.fallos.length > 0) {
+    await sendOpsAlertEmail({
+      ownerEmail: OWNER_EMAIL,
+      asunto: "No se pudieron vencer los créditos de algunos planes terminados",
+      detalle: `No se les quitaron los créditos del plan que sobraron a estas personas:\n\n${vencidos.fallos.join("\n")}\n\nSe reintenta en la próxima corrida del cron de cobros.`,
+    });
+  }
+
+  return NextResponse.json({ processed: due.length, approved, failed, pending, planesVencidos: vencidos.procesados });
 }

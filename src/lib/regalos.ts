@@ -2,10 +2,11 @@ import crypto from "node:crypto";
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
 import { withLock } from "./server-cache";
 import { addCreditsByEmail } from "./users";
+import { acreditarRenovacion } from "./renovacion-creditos";
 import { findCatalogItem, parseRegaloItemId } from "./orders";
 import { CIUDAD_REGALO_FISICO } from "./credits-pricing";
 import { validateCoupon, redeemFreeCouponForEmail } from "./cupones";
-import { getSubscriptionByEmail, upsertSubscription } from "./subscriptions";
+import { getSubscriptionByEmail, upsertSubscription, extenderPlanDeRegalo } from "./subscriptions";
 
 /**
  * Esquema en Airtable — tabla "Regalosnavidad" (un plan comprado como regalo,
@@ -392,7 +393,14 @@ export async function entregarMesesDeRegalos(): Promise<{ entregados: number; fa
           ],
           { typecast: true }
         );
-        await addCreditsByEmail(regalo.activadoPorCorreo, plan.credits, true);
+        // Igual que una renovación: lo que sobró del mes anterior del plan
+        // no se acumula (ver acreditarRenovacion), y el plan corre un mes más.
+        await acreditarRenovacion({
+          correo: regalo.activadoPorCorreo,
+          creditosPlan: plan.credits,
+          proximoCobro: regalo.proximaEntrega,
+        });
+        await extenderPlanDeRegalo(regalo.activadoPorCorreo, addMonthsISO(hoy, 1));
       });
       entregados += 1;
     } catch (err) {

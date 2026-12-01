@@ -20,6 +20,8 @@ import {
 import { facturarCompra, anularFacturaPorReversion, completarRegaloAprobado } from "@/lib/billing";
 import { sendOpsAlertEmail } from "@/lib/email";
 import { procesarReferido } from "@/lib/referidos";
+import { acreditarRenovacion } from "@/lib/renovacion-creditos";
+import { creditosQuedanDePrueba } from "@/lib/creditos-prueba";
 import {
   getPruebaById,
   getPruebaByPagoId,
@@ -147,7 +149,7 @@ export async function POST(req: NextRequest) {
   // marca la prueba como convertida para que el cron no la vuelva a cobrar.
   const pruebaConvertida = pago.tipo === "plan" ? await getPruebaById(parsed.clerkUserId) : null;
   if (pruebaConvertida) {
-    await deductCreditsByEmail(pruebaConvertida.correo, pruebaConvertida.creditosOtorgados);
+    await deductCreditsByEmail(pruebaConvertida.correo, await creditosQuedanDePrueba(pruebaConvertida));
   }
 
   // Si este pago "prueba" se aprobó tarde (quedó "Pendiente" del lado
@@ -177,7 +179,22 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  await addCreditsByEmail(pago.correo, pago.creditos, pago.tipo === "plan" || pago.tipo === "suelto");
+  // Renovación mensual resuelta tarde por este webhook: el cron la cobra con
+  // el id de la suscripción como ownerRef (ver api/cron/billing). Los
+  // créditos del plan no se acumulan — el saldo se reinicia (ver
+  // acreditarRenovacion); cualquier otra compra suma.
+  const suscripcion = pago.tipo === "plan" ? await getSubscriptionByEmail(pago.correo) : null;
+  const esRenovacion =
+    !pruebaConvertida && suscripcion?.estado === "Activa" && suscripcion.id === parsed.clerkUserId;
+  if (esRenovacion) {
+    await acreditarRenovacion({
+      correo: pago.correo,
+      creditosPlan: pago.creditos,
+      proximoCobro: suscripcion.proximoCobro,
+    });
+  } else {
+    await addCreditsByEmail(pago.correo, pago.creditos, pago.tipo === "plan" || pago.tipo === "suelto");
+  }
   await facturarCompra({
     correo: pago.correo,
     sku: item.id,
@@ -197,7 +214,7 @@ export async function POST(req: NextRequest) {
     // eso llegamos por webhook y no por la respuesta síncrona del cobro):
     // hay que activar o renovar la suscripción acá porque el llamador
     // original ya recibió `pending: true` y nunca llamó upsertSubscription.
-    const existing = await getSubscriptionByEmail(pago.correo);
+    const existing = suscripcion;
     if (existing && existing.estado === "Activa") {
       await markSubscriptionRenewed(existing);
     } else {

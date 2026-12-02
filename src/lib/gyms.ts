@@ -441,6 +441,10 @@ export type GymBillingInfo = {
   /** Ver DEFAULT_RESERVAS_FINALES_MINUTES — ya resuelto al default si el
    * gimnasio no tiene un valor propio configurado en Airtable. */
   reservasFinalesMinutes: number;
+  /** Casilla "Correo por cada reserva" en Airtable: si está marcada, el
+   * gimnasio recibe un correo apenas alguien reserva (ver
+   * sendNuevaReservaGimnasioEmail). Sin marcar, solo le llega la lista final. */
+  correoPorCadaReserva: boolean;
 };
 
 /** Convierte el entero guardado en Airtable ("Porcentaje tipo A" = 40) a
@@ -497,6 +501,7 @@ async function fetchGymBillingInfo(id: string): Promise<GymBillingInfo | null> {
       porcentajeTipoB: toPorcentaje(record.get("Porcentaje tipo B") as number | string | undefined),
       reservasFinalesMinutes:
         Number(record.get("Minutos aviso lista final ")) || DEFAULT_RESERVAS_FINALES_MINUTES,
+      correoPorCadaReserva: Boolean(record.get("Correo por cada reserva")),
     };
   } catch {
     return null;

@@ -17,6 +17,7 @@ import { creditosQuedanDePrueba } from "./creditos-prueba";
 import {
   sendLowRatingAlertEmail,
   sendNewReservationEmail,
+  sendNuevaReservaGimnasioEmail,
   sendWaitlistPromotedEmail,
   sendCancelacionConAvisoEmail,
   sendCancelacionTardiaEmail,
@@ -561,8 +562,8 @@ export async function createReservation(params: ReservationParams): Promise<Book
     creditosRestantes: remainingCredits,
   }).catch(() => {});
 
+  const claseReservada = await getClaseById(claseId).catch(() => null);
   try {
-    const claseReservada = await getClaseById(claseId);
     await crearNotificacion({
       gimnasioId,
       tipo: "Nueva reserva",
@@ -570,6 +571,24 @@ export async function createReservation(params: ReservationParams): Promise<Book
     });
   } catch {
     // ver crearNotificacion — nunca debe tumbar la reserva ya hecha.
+  }
+
+  // Correo al gimnasio por cada reserva, solo si lo pidió (casilla "Correo
+  // por cada reserva" en Gimnasios). Tampoco debe tumbar la reserva.
+  try {
+    const gymInfo = await getGymBillingInfo(gimnasioId);
+    if (gymInfo?.correoPorCadaReserva) {
+      await sendNuevaReservaGimnasioEmail({
+        gymEmail: gymInfo.email,
+        gimnasio: gymInfo.name,
+        userName,
+        clase: claseReservada?.name ?? "Clase",
+        fechaISO,
+        molestias,
+      });
+    }
+  } catch {
+    // ver comentario arriba
   }
 
   return { ok: true, reservationId: created[0].id, remainingCredits };

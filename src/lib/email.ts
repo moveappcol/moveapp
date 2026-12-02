@@ -422,6 +422,46 @@ export async function sendNewReservationEmail(params: {
   }
 }
 
+/** Aviso al gimnasio de cada reserva nueva, apenas se hace — solo para los
+ * gimnasios que lo pidieron (casilla "Correo por cada reserva", ver
+ * GymBillingInfo.correoPorCadaReserva). Va solo al gimnasio: el dueño ya
+ * recibe su propio aviso (sendNewReservationEmail). No lleva el correo ni
+ * la cédula de la persona — eso le llega en la lista final. */
+export async function sendNuevaReservaGimnasioEmail(params: {
+  gymEmail: string | null;
+  gimnasio: string;
+  userName: string;
+  clase: string;
+  fechaISO: string;
+  molestias?: string;
+}): Promise<void> {
+  const to = parseGymEmails(params.gymEmail);
+  if (to.length === 0) return;
+  const fecha = new Date(params.fechaISO).toLocaleString("es-CO", {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone: "America/Bogota",
+  });
+  const molestias = params.molestias?.trim();
+
+  const html = `
+    <div style="font-family: sans-serif;">
+      <p style="font-size:18px;font-weight:800;color:#063009;margin:0 0 20px;">📅 Nueva reserva en ${escapeHtml(params.gimnasio)}</p>
+      <p><strong>${escapeHtml(params.userName)}</strong> acaba de reservar por UNIQUE.</p>
+      <p><strong>Clase:</strong> ${escapeHtml(params.clase)}</p>
+      <p><strong>Fecha:</strong> ${escapeHtml(fecha)}</p>
+      ${molestias ? `<p><strong>Molestias o lesiones:</strong> ${escapeHtml(molestias)}</p>` : ""}
+      <p style="color:#666;">Antes de la clase les llega la lista final con todas las reservas.</p>
+    </div>
+  `;
+
+  try {
+    await sendEmail({ to, subject: `Nueva reserva — ${params.userName}, ${params.clase}`, html });
+  } catch {
+    // Nunca debe tumbar la reserva que ya se hizo — si falla, no llega.
+  }
+}
+
 /** Avisa a la persona que acaba de salir de una lista de espera porque se
  * liberó un cupo y ya quedó reservada automático (créditos ya descontados,
  * visible en "Mis reservas") — ver promoverDeListaDeEspera en

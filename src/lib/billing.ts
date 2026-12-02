@@ -12,7 +12,7 @@ import {
 import { addCreditsByEmail, deductCreditsByEmail, getUserCreditsByEmail } from "./users";
 import { createElectronicInvoice, createCreditNote, extractInvoiceUuidFromPdfUrl } from "./dataico";
 import { isTipoDocumento } from "./documento";
-import { sendOpsAlertEmail, sendInvoiceEmail, sendGiftPurchaseEmail } from "./email";
+import { sendOpsAlertEmail, sendInvoiceEmail, sendGiftPurchaseEmail, sendGiftFisicaCompraEmail } from "./email";
 import { procesarReferido } from "./referidos";
 import {
   crearRegalo,
@@ -566,16 +566,28 @@ export async function completarRegaloAprobado(params: {
   const fechaCompraLabel = fechaLargaRegalo(regalo.fechaCompra);
   const fisica = regalo.tipo === "Física";
   try {
-    await sendGiftPurchaseEmail({
-      compradorEmail: params.correo,
-      compradorNombre: params.nombre,
-      planLabel: item.label,
-      codigo: regalo.codigo,
-      fechaCompraLabel,
-      fechaLimiteLabel,
-      voucherUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/regalar/voucher/${regalo.codigo}`,
-      envioFisico: fisica ? { para: regalo.para || "quien lo recibe", direccion: regalo.direccion } : null,
-    });
+    if (fisica) {
+      await sendGiftFisicaCompraEmail({
+        compradorEmail: params.correo,
+        compradorNombre: params.nombre,
+        planLabel: item.label,
+        codigo: regalo.codigo,
+        para: regalo.para,
+        deParte: regalo.deParte,
+        direccion: regalo.direccion,
+        ciudad: regalo.ciudad,
+      });
+    } else {
+      await sendGiftPurchaseEmail({
+        compradorEmail: params.correo,
+        compradorNombre: params.nombre,
+        planLabel: item.label,
+        codigo: regalo.codigo,
+        fechaCompraLabel,
+        fechaLimiteLabel,
+        voucherUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/regalar/voucher/${regalo.codigo}`,
+      });
+    }
   } catch (err) {
     await sendOpsAlertEmail({
       ownerEmail: OWNER_EMAIL,

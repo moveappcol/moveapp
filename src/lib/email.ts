@@ -890,7 +890,8 @@ function giftEmailHtml(params: {
   `;
 }
 
-/** Va al comprador justo después de pagar un regalo — el código y el link
+/** Va al comprador justo después de pagar un regalo virtual (la física
+ * tiene el suyo, sendGiftFisicaCompraEmail) — el código y el link
  * para verlo/imprimirlo o reenviarlo a quien se lo va a regalar (ver
  * /regalar/voucher/[codigo]). No lleva créditos todavía: esos solo se dan
  * cuando alguien canjea el código en /canjear. */
@@ -902,9 +903,6 @@ export async function sendGiftPurchaseEmail(params: {
   fechaCompraLabel: string;
   fechaLimiteLabel: string;
   voucherUrl: string;
-  /** Tarjeta física: en vez de "imprímelo", se le cuenta que se la
-   * llevamos. */
-  envioFisico?: { para: string; direccion: string } | null;
 }): Promise<void> {
   const html = giftEmailHtml({
     saludo: `¡Hola ${params.compradorNombre}! Gracias por regalar un plan UNIQUE`,
@@ -914,14 +912,89 @@ export async function sendGiftPurchaseEmail(params: {
     fechaLimiteLabel: params.fechaLimiteLabel,
     ctaLabel: "Ver mi regalo",
     ctaUrl: params.voucherUrl,
-    nota: params.envioFisico
-      ? `Le llevaremos la tarjeta física a ${params.envioFisico.para} (${params.envioFisico.direccion}, Bogotá) y te escribiremos para coordinar la entrega. Este es el mismo código que va en la tarjeta.`
-      : "Desde ahí puedes imprimirlo o mandárselo directo por correo a quien se lo vas a regalar.",
+    nota: "Desde ahí puedes imprimirlo o mandárselo directo por correo a quien se lo vas a regalar.",
   });
 
   await sendEmail({
     to: [params.compradorEmail],
     subject: "Tu regalo UNIQUE está listo 🎁",
+    html,
+  });
+}
+
+/** Va al comprador de una tarjeta de regalo FÍSICA apenas se aprueba el
+ * pago: confirma la compra y cuándo llega (2 a 3 días). A diferencia de la
+ * virtual (sendGiftPurchaseEmail), no lleva botón para ver o imprimir el
+ * regalo — la sorpresa va en la tarjeta —; el código solo aparece abajo, en
+ * pequeño, por si se necesita. */
+export async function sendGiftFisicaCompraEmail(params: {
+  compradorEmail: string;
+  compradorNombre: string;
+  planLabel: string;
+  codigo: string;
+  para: string;
+  deParte: string;
+  direccion: string;
+  ciudad: string;
+}): Promise<void> {
+  const para = params.para.trim() || "quien lo recibe";
+  const fila = (k: string, v: string) => `
+    <tr>
+      <td style="padding:10px 0;border-bottom:1px solid rgba(6,48,10,0.1);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ff4f3f;white-space:nowrap;vertical-align:top;">${k}</td>
+      <td style="padding:10px 0 10px 16px;border-bottom:1px solid rgba(6,48,10,0.1);font-size:15px;font-weight:600;color:#063009;text-align:right;">${escapeHtml(v)}</td>
+    </tr>`;
+  const html = `
+    <div style="background:#063009;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+      <table role="presentation" width="100%" style="max-width:520px;margin:0 auto;border-collapse:collapse;">
+        <tr>
+          <td style="padding:8px 24px 0;text-align:center;">
+            <p style="margin:0;font-size:12px;font-weight:800;letter-spacing:5px;text-transform:uppercase;color:#ffffff;opacity:0.55;">Compra aprobada</p>
+            <img src="${EMAIL_ASSETS_BASE}/gift-box-closed.png" width="180" alt="" style="display:block;margin:18px auto 4px;width:180px;max-width:55%;height:auto;" />
+            <p style="margin:18px 0 0;font-size:26px;font-weight:800;line-height:1.25;color:#ffffff;">¡${escapeHtml(params.compradorNombre)}, tu compra fue aprobada! 🎁</p>
+            <p style="margin:12px 0 0;font-size:16px;line-height:1.55;color:#ffffff;opacity:0.85;">Tu regalo para <strong>${escapeHtml(para)}</strong> ya está en preparación.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 24px 0;">
+            <table role="presentation" width="100%" style="border-collapse:collapse;background:#ffffff;border-radius:18px;">
+              <tr>
+                <td style="padding:22px 24px 8px;text-align:center;">
+                  <p style="margin:0;font-size:11px;font-weight:800;letter-spacing:4px;text-transform:uppercase;color:#063009;opacity:0.6;">Lo recibirás en</p>
+                  <p style="margin:6px 0 0;font-size:40px;font-weight:800;color:#ff4f3f;line-height:1;">2 a 3 días</p>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:8px 24px 18px;">
+                  <table role="presentation" width="100%" style="border-collapse:collapse;">
+                    ${fila("Regalo", `Plan ${params.planLabel}`)}
+                    ${fila("Para", para)}
+                    ${params.deParte.trim() ? fila("De parte de", params.deParte.trim()) : ""}
+                    ${fila("Entrega", [params.direccion, params.ciudad].filter((x) => x.trim()).join(", "))}
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 32px 0;text-align:center;">
+            <p style="margin:0;font-size:18px;font-weight:800;line-height:1.45;color:#ffffff;">Gracias por ser parte de la comunidad de UNIQUE 💚</p>
+            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#ffffff;opacity:0.6;">Si necesitas cambiar algo de la entrega, escríbenos por WhatsApp.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 32px 8px;text-align:center;">
+            <p style="margin:0;font-size:12px;color:#ffffff;opacity:0.4;">Código de la tarjeta, por si lo necesitas: ${escapeHtml(params.codigo)}</p>
+            <p style="margin:8px 0 0;font-size:12px;color:#ffffff;opacity:0.35;">UNIQUE — Bogotá</p>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+
+  await sendEmail({
+    to: [params.compradorEmail],
+    subject: `¡Tu compra fue aprobada! Tu regalo para ${para} va en camino 🎁`,
     html,
   });
 }

@@ -67,6 +67,11 @@ export type Gym = {
   /** Las mismas 3 fotos en resolución completa — solo para cuando la app
    * abre el visor a pantalla completa (zoom). */
   photoDetailFullUrls: string[];
+  /** Las mismas fotos con su id de adjunto de Airtable — las URLs de arriba
+   * vencen a las pocas horas; con el id, la app las pide por una dirección
+   * fija del servidor (ver fotos-estables.ts). Opcional: los datos de
+   * prueba no lo tienen. */
+  fotos?: { principal: FotoRef | null; detalle: FotoRef[] };
   genero: GymGenero;
   description: string | null;
   puntualidad: string | null;
@@ -307,6 +312,7 @@ function normalizeGymGenero(raw: unknown): GymGenero {
 }
 
 export type Attachment = {
+  id?: string;
   url: string;
   thumbnails?: { large?: { url: string }; full?: { url: string } };
 };
@@ -323,6 +329,19 @@ export function attachmentDisplayUrl(attachment: Attachment, size: "large" | "fu
     return attachment.thumbnails?.large?.url ?? attachment.thumbnails?.full?.url ?? attachment.url;
   }
   return attachment.thumbnails?.full?.url ?? attachment.url;
+}
+
+/** Un adjunto de foto con sus dos tamaños ya resueltos (ver
+ * attachmentDisplayUrl). */
+export type FotoRef = { id: string; large: string; full: string };
+
+function fotoRef(attachment: Attachment): FotoRef | null {
+  if (!attachment.id) return null;
+  return {
+    id: attachment.id,
+    large: attachmentDisplayUrl(attachment, "large"),
+    full: attachmentDisplayUrl(attachment, "full"),
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -342,6 +361,10 @@ function mapRecordToGym(record: any): Gym {
     photoUrl: photos?.[0] ? attachmentDisplayUrl(photos[0], "large") : null,
     photoDetailUrls: (photosDetail ?? []).slice(0, 3).map((p) => attachmentDisplayUrl(p, "large")),
     photoDetailFullUrls: (photosDetail ?? []).slice(0, 3).map((p) => attachmentDisplayUrl(p, "full")),
+    fotos: {
+      principal: photos?.[0] ? fotoRef(photos[0]) : null,
+      detalle: (photosDetail ?? []).slice(0, 3).map(fotoRef).filter((f): f is FotoRef => f !== null),
+    },
     genero: normalizeGymGenero(record.get("Género")),
     description: textField(record, "Descripción "),
     puntualidad: textField(record, "Puntualidad"),

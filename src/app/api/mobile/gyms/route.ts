@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getGyms, filterGymsByGenero, GYMS_COMING_SOON } from "@/lib/gyms";
 import { requireMobileUser } from "@/lib/mobile-auth";
 import { getUserCreditsByEmail } from "@/lib/users";
+import { gymConFotosEstables } from "@/lib/fotos-estables";
 
 export async function GET() {
   if (GYMS_COMING_SOON && process.env.NODE_ENV !== "development") {
@@ -21,6 +22,6 @@ export async function GET() {
     // sin sesión
   }
 
-  const gyms = filterGymsByGenero(allGyms, userGenero);
+  const gyms = filterGymsByGenero(allGyms, userGenero).map(gymConFotosEstables);
   return NextResponse.json({ comingSoon: false, gyms, usingMockData });
 }

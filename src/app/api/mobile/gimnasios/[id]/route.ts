@@ -11,6 +11,7 @@ import { requireMobileUser } from "@/lib/mobile-auth";
 import { getActiveReservationClaseIds } from "@/lib/reservations";
 import { getUserCreditsByEmail } from "@/lib/users";
 import { getParqueaderosForGym } from "@/lib/parqueaderos";
+import { gymConFotosEstables } from "@/lib/fotos-estables";
 
 export async function GET(
   _req: Request,
@@ -46,7 +47,7 @@ export async function GET(
   const reservasAbiertas = reservationsAreOpen();
 
   return NextResponse.json({
-    gym,
+    gym: gymConFotosEstables(gym),
     classes,
     parqueaderos,
     reservedClaseIds,

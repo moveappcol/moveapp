@@ -338,9 +338,17 @@ async function upsertOcurrencia(params: {
   counts: OcurrenciaCounts;
   liquidacionesExistentes: LiquidacionRecord[];
   crearSiNoExiste: boolean;
+  /** Una ocurrencia SIN reservas que todavía no está en el Detalle no se
+   * anota: no suma plata, y un gimnasio con clases cada 10 min (Taller
+   * Forza, ~90 al día) llenaba el Detalle de bloques en $0 hasta pasar el
+   * límite de 100.000 caracteres de un texto largo de Airtable — de ahí en
+   * adelante cada update fallaba y el cron dejaba de liquidar a todos. Si
+   * alguien reserva después, la siguiente corrida la encuentra y la suma. */
+  omitirSiVacia?: boolean;
 }): Promise<{ id: string; creado: boolean; omitido: boolean }> {
-  const { gimnasio, claseKey, claseFechaISO, fechaDePago, counts, liquidacionesExistentes, crearSiNoExiste } =
-    params;
+  const {
+    gimnasio, claseKey, claseFechaISO, fechaDePago, counts, liquidacionesExistentes, crearSiNoExiste, omitirSiVacia,
+  } = params;
   const base = getAirtableBase();
   const marcador = marcadorOcurrencia(claseKey, claseFechaISO);
   const nuevoBloque = serializarBloque(claseKey, claseFechaISO, counts);
@@ -352,6 +360,20 @@ async function upsertOcurrencia(params: {
   // mismo gimnasio+quincena, milisegundos después, no la encontrara y
   // creara una fila duplicada (ver nota en leerPeriodoFresco).
   const existenteEnMemoria = findLiquidacionPeriodo(liquidacionesExistentes, gimnasio, fechaDePago);
+
+  // Igual en el snapshot de esta corrida → nada que escribir. Sin esto el
+  // cron (cada 5 min) releía y reescribía TODAS las clases de las próximas
+  // 24h en cada corrida aunque no hubiera cambiado nada (2 llamadas a
+  // Airtable por clase, cientos por corrida con Taller Forza).
+  const bloqueEnMemoria = existenteEnMemoria
+    ? parseBloques(existenteEnMemoria.detalle).find((b) => b.marcador === marcador)
+    : undefined;
+  if (bloqueEnMemoria && bloqueEnMemoria.texto === nuevoBloque) {
+    return { id: existenteEnMemoria!.id, creado: false, omitido: false };
+  }
+  if (!bloqueEnMemoria && omitirSiVacia && counts.reservasConfirmadas === 0 && counts.detalleReservas === "Sin reservas.") {
+    return { id: existenteEnMemoria?.id ?? "", creado: false, omitido: true };
+  }
 
   if (!existenteEnMemoria) {
     if (!crearSiNoExiste) return { id: "", creado: false, omitido: true };
@@ -468,7 +490,7 @@ export async function agregarOcurrenciaALiquidacion(params: {
   counts: OcurrenciaCounts;
   liquidacionesExistentes: LiquidacionRecord[];
 }): Promise<AgregarOcurrenciaResult> {
-  const r = await upsertOcurrencia({ ...params, crearSiNoExiste: true });
+  const r = await upsertOcurrencia({ ...params, crearSiNoExiste: true, omitirSiVacia: true });
   return { id: r.id, yaIncluida: !r.creado };
 }
 

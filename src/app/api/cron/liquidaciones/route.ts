@@ -49,6 +49,7 @@ export async function GET(req: NextRequest) {
   let skipped = 0;
   let emailFailed = 0;
   const fallos: string[] = [];
+  const erroresLiquidacion: string[] = [];
 
   for (const clase of clases) {
     if (!clase.fecha || !clase.gimnasioId) continue;
@@ -78,14 +79,23 @@ export async function GET(req: NextRequest) {
       tipoB: gym.porcentajeTipoB,
     });
 
-    const resultado = await agregarOcurrenciaALiquidacion({
-      gimnasio: gym.name,
-      claseKey,
-      claseFechaISO: clase.fecha,
-      fechaDePago: computeFechaDePago(clase.fecha),
-      counts,
-      liquidacionesExistentes: todasLasLiquidaciones,
-    });
+    // Una clase que falle no puede frenar la liquidación de todas las demás
+    // de esta corrida (antes un solo error cortaba el cron entero).
+    let resultado;
+    try {
+      resultado = await agregarOcurrenciaALiquidacion({
+        gimnasio: gym.name,
+        claseKey,
+        claseFechaISO: clase.fecha,
+        fechaDePago: computeFechaDePago(clase.fecha),
+        counts,
+        liquidacionesExistentes: todasLasLiquidaciones,
+      });
+    } catch (err) {
+      const motivo = err instanceof Error ? err.message : "error desconocido";
+      erroresLiquidacion.push(`${gym.name} — ${clase.name} (${fecha}): ${motivo}`);
+      continue;
+    }
 
     if (resultado.yaIncluida) {
       skipped += 1;
@@ -141,5 +151,20 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  return NextResponse.json({ processed: clases.length, generated, skipped, emailFailed });
+  if (erroresLiquidacion.length > 0) {
+    console.error("[cron/liquidaciones] no se pudieron liquidar:", erroresLiquidacion);
+    await sendOpsAlertEmail({
+      ownerEmail: OWNER_EMAIL,
+      asunto: "El cron de liquidaciones no pudo guardar algunas clases",
+      detalle: `Estas clases no se pudieron sumar a la liquidación del gimnasio:\n\n${erroresLiquidacion.join("\n")}\n\nEl resto de las clases se liquidó normal. El cron lo vuelve a intentar en la siguiente corrida.`,
+    });
+  }
+
+  return NextResponse.json({
+    processed: clases.length,
+    generated,
+    skipped,
+    emailFailed,
+    errores: erroresLiquidacion.length,
+  });
 }

@@ -254,11 +254,20 @@ export async function crearRegalo(params: {
   throw new Error("No se pudo generar un código de regalo único después de varios intentos.");
 }
 
+/** El código tal como se compara: mayúsculas y sin guion ni espacios. Así
+ * "5xjd jwx6", "5XJDJWX6" y "5XJD-JWX6" son el mismo — en la tarjeta
+ * impresa el guion se ve, pero la gente no siempre lo escribe. */
+function codigoComparable(codigo: string): string {
+  return codigo.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
 export async function findRegaloByCodigo(codigo: string): Promise<Regalo | null> {
+  const limpio = codigoComparable(codigo);
+  if (!limpio) return null;
   const base = getAirtableBase();
   const records = await base(REGALOS_TABLE)
     .select({
-      filterByFormula: `UPPER({Codigo}) = "${escapeFormulaValue(codigo.toUpperCase())}"`,
+      filterByFormula: `SUBSTITUTE(SUBSTITUTE(UPPER({Codigo}), "-", ""), " ", "") = "${escapeFormulaValue(limpio)}"`,
       maxRecords: 1,
     })
     .all();
@@ -275,7 +284,7 @@ export type CanjearRegaloResult =
  * clic (o dos pestañas) canjee el mismo código dos veces — la primera
  * carrera gana, la segunda encuentra el estado ya cambiado. */
 export async function canjearRegalo(codigo: string, correoDestino: string): Promise<CanjearRegaloResult> {
-  return withLock(`regalo:${codigo.toUpperCase()}`, async () => {
+  return withLock(`regalo:${codigoComparable(codigo)}`, async () => {
     const regalo = await findRegaloByCodigo(codigo);
     if (!regalo) {
       // No es un código de regalo (tabla "Regalosnavidad") — puede ser un cupón de

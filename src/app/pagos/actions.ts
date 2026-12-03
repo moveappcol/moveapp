@@ -13,7 +13,7 @@ import {
 import { buildReference, findCatalogItem, type PurchaseKind } from "@/lib/orders";
 import { createPendingPago } from "@/lib/pagos";
 import { getSubscriptionByEmail } from "@/lib/subscriptions";
-import { chargeCreditosSueltos } from "@/lib/billing";
+import { chargeCreditosSueltos, cobrarCreditosSueltosConNequi } from "@/lib/billing";
 import { MINIMO_CREDITOS_SUELTOS } from "@/lib/credits-pricing";
 import { getMetaRequestContext } from "@/lib/meta-request-context";
 
@@ -110,6 +110,32 @@ export async function buyCreditosSueltos(
     fbc,
   });
 
+  if (!result.ok) return result;
+
+  revalidatePath("/mi-suscripcion");
+  return { ok: true, credits: result.credits };
+}
+
+/** Créditos sueltos con Nequi como pago único (sin vincular la cuenta).
+ * Casi siempre vuelve pending + reference: la persona aprueba en su app de
+ * Nequi y el cliente consulta el estado con checkPagoStatus. */
+export async function buyCreditosSueltosNequi(
+  cantidad: number,
+  telefono: string
+): Promise<BuyCreditosSueltosResult> {
+  const { userId } = await auth();
+  if (!userId) return { ok: false, error: "Debes iniciar sesión." };
+
+  if (!Number.isInteger(cantidad) || cantidad < MINIMO_CREDITOS_SUELTOS) {
+    return { ok: false, error: `El mínimo es ${MINIMO_CREDITOS_SUELTOS} créditos sueltos.` };
+  }
+
+  const user = await currentUser();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  if (!email) return { ok: false, error: "Tu cuenta no tiene un correo asociado." };
+
+  const { fbp, fbc } = await getMetaRequestContext();
+  const result = await cobrarCreditosSueltosConNequi({ correo: email, cantidad, telefono, ownerRef: userId, fbp, fbc });
   if (!result.ok) return result;
 
   revalidatePath("/mi-suscripcion");

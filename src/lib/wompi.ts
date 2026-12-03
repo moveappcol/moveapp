@@ -253,3 +253,43 @@ export async function chargeWithPaymentSource(params: {
 
   return { id: tx.id, status: tx.status, reference: tx.reference, amountInCents: tx.amount_in_cents };
 }
+
+/** Pago ÚNICO con Nequi, sin vincular la cuenta: Wompi le manda a la
+ * persona una notificación en su app de Nequi para aprobar este cobro
+ * puntual. Vuelve casi siempre en PENDING — la aprobación llega después por
+ * el webhook (transaction.updated). Es lo que usan los créditos sueltos; los
+ * planes sí vinculan Nequi (createPaymentSource) porque cobran cada mes. */
+export async function crearTransaccionNequi(params: {
+  amountInCents: number;
+  customerEmail: string;
+  reference: string;
+  telefono: string;
+  acceptanceToken: string;
+  personalAuthToken: string;
+}): Promise<WompiTransaction> {
+  const signature = buildIntegritySignature(params.reference, params.amountInCents, "COP");
+  const res = await fetch(`${wompiApiBase()}/transactions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${wompiPrivateKey()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      acceptance_token: params.acceptanceToken,
+      accept_personal_auth: params.personalAuthToken,
+      amount_in_cents: params.amountInCents,
+      currency: "COP",
+      customer_email: params.customerEmail,
+      reference: params.reference,
+      signature,
+      payment_method: { type: "NEQUI", phone_number: params.telefono },
+    }),
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    const motivo = json?.error?.reason ?? (json?.error?.messages ? JSON.stringify(json.error.messages) : null);
+    throw new Error(motivo ? `Nequi: ${motivo}` : "No pudimos enviar el pago a tu Nequi.");
+  }
+  const tx = json.data;
+  return { id: tx.id, status: tx.status, reference: tx.reference, amountInCents: tx.amount_in_cents };
+}

@@ -1,4 +1,4 @@
-import { chargeWithPaymentSource } from "./wompi";
+import { chargeWithPaymentSource, crearTransaccionNequi, fetchFreshAcceptanceTokens } from "./wompi";
 import { findCatalogItem, buildReference, buildSueltoItemId } from "./orders";
 import {
   createPendingPago,
@@ -327,6 +327,67 @@ export async function chargeCreditosSueltos(params: {
     return { ok: false, error: err instanceof Error ? err.message : "No pudimos cobrar la tarjeta." };
   }
 
+  return cerrarCompraSuelto({ tx, pagoId, reference, item, correo: params.correo });
+}
+
+/** Créditos sueltos pagados con Nequi como pago ÚNICO (sin vincular la
+ * cuenta — ver crearTransaccionNequi). La persona aprueba en su app de
+ * Nequi, así que casi siempre queda Pendiente y la acreditación la hace el
+ * webhook; el cliente consulta el estado con la referencia. */
+export async function cobrarCreditosSueltosConNequi(params: {
+  correo: string;
+  cantidad: number;
+  telefono: string;
+  ownerRef: string;
+  fbp?: string | null;
+  fbc?: string | null;
+}): Promise<ChargeResult> {
+  const telefono = params.telefono.replace(/\D/g, "");
+  if (telefono.length !== 10) return { ok: false, error: "Escribe el número de celular de tu cuenta Nequi (10 dígitos)." };
+
+  const itemId = buildSueltoItemId(params.cantidad);
+  const item = findCatalogItem("suelto", itemId);
+  if (!item) return { ok: false, error: "Cantidad de créditos inválida." };
+
+  const reference = buildReference("suelto", itemId, params.ownerRef);
+  const pagoId = await createPendingPago({
+    referencia: reference,
+    correo: params.correo,
+    tipo: "suelto",
+    item: itemId,
+    creditos: item.credits,
+    fbp: params.fbp,
+    fbc: params.fbc,
+    valor: item.price,
+  });
+
+  let tx;
+  try {
+    const tokens = await fetchFreshAcceptanceTokens();
+    tx = await crearTransaccionNequi({
+      amountInCents: item.price * 100,
+      customerEmail: params.correo,
+      reference,
+      telefono,
+      acceptanceToken: tokens.acceptanceToken,
+      personalAuthToken: tokens.personalAuthToken,
+    });
+  } catch (err) {
+    await updatePagoEstado(pagoId, "Rechazado", "");
+    return { ok: false, error: err instanceof Error ? err.message : "No pudimos enviar el pago a tu Nequi." };
+  }
+
+  return cerrarCompraSuelto({ tx, pagoId, reference, item, correo: params.correo });
+}
+
+async function cerrarCompraSuelto(params: {
+  tx: { id: string; status: string };
+  pagoId: string;
+  reference: string;
+  item: { id: string; label: string; credits: number; price: number };
+  correo: string;
+}): Promise<ChargeResult> {
+  const { tx, pagoId, reference, item, correo } = params;
   if (tx.status === "PENDING") {
     await updatePagoEstado(pagoId, "Pendiente", tx.id);
     return { ok: false, pending: true, reference, error: "Tu pago está siendo procesado. Te avisaremos apenas se confirme." };
@@ -339,9 +400,9 @@ export async function chargeCreditosSueltos(params: {
 
   const credited = await claimPagoAprobado(reference, tx.id);
   if (credited) {
-    await addCreditsByEmail(params.correo, item.credits, true);
+    await addCreditsByEmail(correo, item.credits, true);
     await facturarCompra({
-      correo: params.correo,
+      correo,
       sku: item.id,
       concepto: `Créditos sueltos UNIQUE — ${item.label}`,
       totalConIva: item.price,

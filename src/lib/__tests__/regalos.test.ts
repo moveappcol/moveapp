@@ -18,7 +18,7 @@ vi.mock("@/lib/subscriptions", () => ({
 import { getAirtableBase } from "@/lib/airtable";
 import { getSubscriptionByEmail, upsertSubscription } from "@/lib/subscriptions";
 import { validateCoupon, redeemFreeCouponForEmail } from "@/lib/cupones";
-import { canjearRegalo } from "@/lib/regalos";
+import { canjearRegalo, findRegaloByCodigo } from "@/lib/regalos";
 
 function regaloRecord() {
   const hoy = new Date().toISOString().slice(0, 10);
@@ -82,5 +82,26 @@ describe("canjearRegalo — visibilidad en Suscripciones", () => {
     expect(result.ok).toBe(true);
     expect(upsertSubscription).not.toHaveBeenCalled();
     expect(getSubscriptionByEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("findRegaloByCodigo — el guion es opcional", () => {
+  it("busca sin guion, sin espacios y en mayúsculas", async () => {
+    const tabla = fakeTable([regaloRecord()]);
+    (getAirtableBase as unknown as ReturnType<typeof vi.fn>).mockReturnValue(fakeBase({ Regalosnavidad: tabla }));
+    for (const escrito of ["ABCD-1234", "abcd1234", " abcd 1234 "]) {
+      tabla.select.mockClear();
+      expect(await findRegaloByCodigo(escrito)).not.toBeNull();
+      expect(tabla.select.mock.calls[0][0].filterByFormula).toBe(
+        'SUBSTITUTE(SUBSTITUTE(UPPER({Codigo}), "-", ""), " ", "") = "ABCD1234"'
+      );
+    }
+  });
+
+  it("un código vacío no busca nada", async () => {
+    const tabla = fakeTable([regaloRecord()]);
+    (getAirtableBase as unknown as ReturnType<typeof vi.fn>).mockReturnValue(fakeBase({ Regalosnavidad: tabla }));
+    expect(await findRegaloByCodigo(" - ")).toBeNull();
+    expect(tabla.select).not.toHaveBeenCalled();
   });
 });

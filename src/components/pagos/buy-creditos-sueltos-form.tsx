@@ -54,7 +54,8 @@ export default function BuyCreditosSueltosForm({
 
   /** Consulta el pago hasta que se apruebe o rechace. Con tarjeta Wompi
    * resuelve en segundos; con Nequi la persona tiene que abrir su app y
-   * aprobar, así que se le dan hasta ~3 minutos. */
+   * aprobar, así que se le dan los mismos ~10 minutos que da Nequi antes
+   * de caducar la solicitud. */
   async function esperarResultado(result: BuyCreditosSueltosResult, conNequi: boolean) {
     if (result.ok) {
       setSuccess(result.credits);
@@ -66,7 +67,7 @@ export default function BuyCreditosSueltosForm({
     }
     setPending(conNequi ? "nequi" : "tarjeta");
     const reference = result.reference;
-    const intentos = conNequi ? 60 : 15;
+    const intentos = conNequi ? 200 : 15;
     const cadaMs = conNequi ? 3000 : 2000;
     for (let intento = 0; intento < intentos; intento++) {
       await new Promise((r) => setTimeout(r, cadaMs));
@@ -153,7 +154,7 @@ export default function BuyCreditosSueltosForm({
   if (pending === "nequi") {
     return (
       <p className="rounded-2xl bg-move-lime/40 p-6 font-heading text-sm font-semibold text-move-green">
-        📲 Te enviamos el pago a tu app de Nequi. Ábrela y apruébalo para terminar — te esperamos aquí…
+        📲 Te enviamos el pago a tu app de Nequi. Ábrela, toca la campanita de Notificaciones y aprueba el pago de UNIQUE. Tienes 10 minutos — te esperamos aquí…
       </p>
     );
   }

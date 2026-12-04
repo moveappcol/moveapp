@@ -105,3 +105,22 @@ describe("findRegaloByCodigo — el guion es opcional", () => {
     expect(tabla.select).not.toHaveBeenCalled();
   });
 });
+
+describe("canjearRegalo — un código de descuento escrito en 'Canjear un regalo'", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("explica que es un descuento para planes en vez de 'No encontramos ese código'", async () => {
+    (getAirtableBase as unknown as ReturnType<typeof vi.fn>).mockReturnValue(fakeBase({ Regalosnavidad: fakeTable([]) }));
+    (validateCoupon as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      cupon: { tipo: "Descuento", descuentoPorcentaje: 10, codigo: "95XH3PU8" },
+    });
+
+    const r = await canjearRegalo("95XH3PU8", "pepe@test.com");
+
+    expect(r.ok).toBe(false);
+    expect(r.ok === false && r.descuento).toBe(10);
+    expect(r.ok === false && r.error).toContain("Código de descuento");
+    expect(redeemFreeCouponForEmail).not.toHaveBeenCalled();
+  });
+});

@@ -397,8 +397,8 @@ export const es = {
     pagoRechazado: "Tu banco rechazó el pago. No te cobramos nada — intenta de nuevo con esta u otra tarjeta.",
     verMiPerfil: "Ver mi perfil",
     subscribe: {
-      tienesCupon: "¿Tienes un cupón?",
-      codigoCupon: "Código de cupón",
+      tienesCupon: "¿Tienes un código de descuento?",
+      codigoCupon: "Código de descuento",
       validando: "Validando…",
       aplicar: "Aplicar",
       cuponAplicadoDescuento: (pct: number, nuevo: string, original: string) =>

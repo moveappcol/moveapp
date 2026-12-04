@@ -24,7 +24,10 @@ export async function POST(req: Request) {
 
   const result = await canjearRegalo(codigo, user.email);
   if (!result.ok) {
-    return NextResponse.json(result, { status: 400 });
+    // Un código de descuento escrito aquí no es un error de la persona: va
+    // con 200 para que la app reciba `descuento` y le ofrezca ir al plan
+    // (apiFetch lanza con cualquier 4xx y se perdería ese dato).
+    return NextResponse.json(result, { status: result.descuento ? 200 : 400 });
   }
   return NextResponse.json(result);
 }

@@ -277,7 +277,9 @@ export async function findRegaloByCodigo(codigo: string): Promise<Regalo | null>
 
 export type CanjearRegaloResult =
   | { ok: true; credits: number }
-  | { ok: false; error: string };
+  /** `descuento`: el código es un cupón de descuento para planes, no un
+   * regalo — se explica dónde usarlo en vez de "No encontramos ese código". */
+  | { ok: false; error: string; descuento?: number };
 
 /** Canjea un código: le da los créditos del plan a `correoDestino` (no al
  * comprador) y marca el regalo como usado. `withLock` evita que un doble
@@ -293,6 +295,14 @@ export async function canjearRegalo(codigo: string, correoDestino: string): Prom
       const cupon = await validateCoupon(codigo);
       if (cupon.ok && cupon.cupon.tipo === "Créditos gratis") {
         return redeemFreeCouponForEmail(correoDestino, codigo);
+      }
+      if (cupon.ok && cupon.cupon.tipo === "Descuento") {
+        const pct = cupon.cupon.descuentoPorcentaje ?? 0;
+        return {
+          ok: false,
+          descuento: pct,
+          error: `Este es un código de ${pct}% de descuento para tu primer plan, no un regalo. Ve a Planes, elige tu plan y escríbelo en "Código de descuento" antes de pagar.`,
+        };
       }
       return { ok: false, error: "No encontramos ese código." };
     }

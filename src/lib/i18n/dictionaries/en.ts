@@ -392,8 +392,8 @@ export const en: Dictionary = {
     pagoRechazado: "Your bank declined the payment. You weren't charged — try again with this card or another one.",
     verMiPerfil: "View my profile",
     subscribe: {
-      tienesCupon: "Have a coupon?",
-      codigoCupon: "Coupon code",
+      tienesCupon: "Have a discount code?",
+      codigoCupon: "Discount code",
       validando: "Validating…",
       aplicar: "Apply",
       cuponAplicadoDescuento: (pct: number, nuevo: string, original: string) =>

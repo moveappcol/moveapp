@@ -8,7 +8,8 @@ import {
   agregarOcurrenciaALiquidacion,
   buildOcurrenciaCounts,
 } from "./liquidaciones";
-import { getGymBillingInfo, getGyms, esGimnasioDeExperiencias, attachmentDisplayUrl, type Attachment } from "./gyms";
+import { getGymBillingInfo, getGyms, esGimnasioDeExperiencias, attachmentDisplayUrl, type Attachment, type HorarioFestivos } from "./gyms";
+import { esFestivo, siguienteFestivo } from "./festivos";
 
 const CACHE_TTL_MS = 5_000;
 const CLASES_CON_CUPOS_CACHE_KEY = "classes:allWithCupos";
@@ -79,7 +80,26 @@ export type Clase = {
    * reservar con créditos, y la reserva con créditos queda bloqueada. null
    * si la clase se reserva normal en UNIQUE. */
   linkExterno: string | null;
+  /** Clase que el gimnasio solo da los festivos (casilla "Solo festivos" en
+   * Airtable). Solo se muestra cuando su fecha es festivo, y al renovarse
+   * salta al siguiente festivo en vez de a la semana siguiente. */
+  soloFestivos: boolean;
 };
+
+/** Si una clase se da en su fecha, según el "Horario en festivos" de su
+ * gimnasio (ver Gym.horarioFestivos):
+ * - Un festivo con horario "especial" solo tiene las clases "Solo
+ *   festivos"; con "cerrado", ninguna; con "normal", las de siempre.
+ * - Una clase "Solo festivos" nunca aparece un día que no es festivo. */
+export function claseAbiertaEnFecha(
+  clase: Pick<Clase, "fecha" | "soloFestivos">,
+  modo: HorarioFestivos = "normal"
+): boolean {
+  if (!clase.fecha) return !clase.soloFestivos;
+  const festivo = esFestivo(toBogotaDateString(clase.fecha));
+  if (clase.soloFestivos) return festivo && modo !== "cerrado";
+  return !festivo || modo === "normal";
+}
 
 /** Los créditos que realmente se cobran al reservar — el descuento si
  * aplica, si no el precio normal. */
@@ -214,6 +234,7 @@ function mapRecordToClase(
     fotos: fotos.map((f) => attachmentDisplayUrl(f, "large")),
     fotosFull: fotos.map((f) => attachmentDisplayUrl(f, "full")),
     linkExterno: linkExterno && /^https?:\/\//i.test(linkExterno) ? linkExterno : null,
+    soloFestivos: Boolean(record.get("Solo festivos")),
   };
 }
 
@@ -227,10 +248,12 @@ async function getAllClasesConCupos(): Promise<Clase[]> {
     // Se filtra en JS en vez de con filterByFormula: ARRAYJOIN sobre un campo
     // de enlace concatena los nombres de los registros vinculados, no sus IDs,
     // así que no se puede buscar el gimnasioId directamente en una fórmula.
-    const [records, activeCounts] = await Promise.all([
+    const [records, activeCounts, { gyms }] = await Promise.all([
       base("Clases").select().all(),
       getActiveReservationCounts(),
+      getGyms(),
     ]);
+    const modoFestivos = new Map(gyms.map((g) => [g.id, g.horarioFestivos]));
 
     return records
       .filter((record) => Boolean(record.get("Clase")))
@@ -238,7 +261,8 @@ async function getAllClasesConCupos(): Promise<Clase[]> {
         const horario = record.get("Horario") as string | undefined;
         const key = horario ? `${record.id}|${horario}` : "";
         return mapRecordToClase(record, activeCounts.get(key) ?? 0);
-      });
+      })
+      .filter((clase) => claseAbiertaEnFecha(clase, modoFestivos.get(clase.gimnasioId ?? "")));
   });
 }
 
@@ -682,6 +706,14 @@ export async function generarLiquidacionesFaltantes(): Promise<{ creadas: Liquid
  * Idempotente: una clase ya adelantada queda con fecha futura, así que la
  * próxima corrida la salta sola (no hay nada que marcar aparte).
  */
+/** Misma hora del día (Bogotá), en el primer festivo después de `hoy`
+ * ("YYYY-MM-DD") — para renovar las clases "Solo festivos". */
+export function moverAlSiguienteFestivo(horario: string, hoy: string): string {
+  const dia = (ymd: string) => Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
+  const dias = Math.round((dia(siguienteFestivo(hoy)) - dia(toBogotaDateString(horario))) / 86_400_000);
+  return new Date(new Date(horario).getTime() + dias * 86_400_000).toISOString();
+}
+
 export async function renovarClasesPasadas(): Promise<{ renovadas: number }> {
   const base = getAirtableBase();
   const [records, { gyms }] = await Promise.all([
@@ -721,7 +753,9 @@ export async function renovarClasesPasadas(): Promise<{ renovadas: number }> {
 
   for (const record of pendientes) {
     const horario = record.get("Horario") as string;
-    const siguienteHorario = new Date(new Date(horario).getTime() + SIETE_DIAS_MS).toISOString();
+    const siguienteHorario = record.get("Solo festivos")
+      ? moverAlSiguienteFestivo(horario, hoy)
+      : new Date(new Date(horario).getTime() + SIETE_DIAS_MS).toISOString();
     porActualizar.push({ id: record.id, fields: { Horario: siguienteHorario } });
     idsQueAvanzan.add(record.id);
   }

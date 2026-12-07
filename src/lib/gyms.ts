@@ -94,7 +94,24 @@ export type Gym = {
    * (vacío en Airtable) manda al gimnasio al final, ordenado alfabéticamente
    * entre los demás sin orden. Ver sortGymsByOrder. */
   order: number | null;
+  /** Qué pasa con las clases de este gimnasio los festivos de Colombia
+   * (campo "Horario en festivos" de Airtable — ver festivos.ts y
+   * claseAbiertaEnFecha en classes.ts):
+   * - "normal" (vacío en Airtable): las clases de siempre, como cualquier día.
+   * - "especial": solo las clases marcadas "Solo festivos".
+   * - "cerrado": ninguna clase ese día.
+   * Opcional porque los datos de prueba no lo traen — undefined = "normal". */
+  horarioFestivos?: HorarioFestivos;
 };
+
+export type HorarioFestivos = "normal" | "especial" | "cerrado";
+
+function normalizeHorarioFestivos(raw: unknown): HorarioFestivos {
+  const valor = String(Array.isArray(raw) ? raw[0] ?? "" : raw ?? "").trim().toLowerCase();
+  if (valor.startsWith("cerrado")) return "cerrado";
+  if (valor.startsWith("especial") || valor.startsWith("solo")) return "especial";
+  return "normal";
+}
 
 /**
  * Esquema actual en Airtable — tabla "Gimnasios" (ojo: varios nombres de
@@ -378,6 +395,7 @@ function mapRecordToGym(record: any): Gym {
     parqueaderosCercanos: textField(record, "Parqueaderos cercanos"),
     bookingCutoffMinutes: Number(record.get("Minutos de corte reserva")) || DEFAULT_BOOKING_CUTOFF_MINUTES,
     order: record.get("Orden") !== undefined && record.get("Orden") !== "" ? Number(record.get("Orden")) : null,
+    horarioFestivos: normalizeHorarioFestivos(record.get("Horario en festivos")),
   };
 }
 

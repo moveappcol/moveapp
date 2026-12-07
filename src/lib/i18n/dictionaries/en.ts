@@ -400,6 +400,8 @@ export const en: Dictionary = {
         `Coupon applied: -${pct}% — you pay ${nuevo} instead of ${original}.`,
       seCobraHoyBefore: "You're charged today, but your plan starts running on",
       seCobraHoyAfter: "— your next charge will be one month after that date.",
+      cuponAplicadoExtra: (creditos: number) =>
+        `Code applied: you get ${creditos} extra credits with your first plan.`,
       cuponAplicadoGratis: (creditos: number) =>
         `Coupon applied: gives you ${creditos} free credits, no card needed.`,
       reclamarCreditosGratis: (creditos: number) => `Claim ${creditos} free credits`,

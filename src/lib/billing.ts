@@ -204,6 +204,10 @@ export async function chargeSubscriptionPlan(params: {
    * renovación del cron. Durante Black Friday suma los créditos extra
    * (ver creditosCompraPlan); fuera de esas fechas no cambia nada. */
   compraNueva?: boolean;
+  /** Créditos de regalo de un cupón "Créditos con plan" (ver
+   * cuponParaCompraDePlan) — se suman solo a este cobro, nunca a las
+   * renovaciones. */
+  creditosExtra?: number;
   /** Solo en la renovación mensual del cron: los créditos del plan no se
    * acumulan, el saldo se reinicia (ver acreditarRenovacion). Lleva el
    * ProximoCobro que se está cobrando, para saber cuándo empezó el ciclo. */
@@ -214,7 +218,9 @@ export async function chargeSubscriptionPlan(params: {
 
   const precio = params.descuento ? Math.round(item.price * (1 - params.descuento)) : item.price;
   const plan = CREDIT_PLANS.find((p) => p.id === params.planId);
-  const creditos = params.compraNueva && plan ? creditosCompraPlan(plan) : item.credits;
+  const creditos =
+    (params.compraNueva && plan ? creditosCompraPlan(plan) : item.credits) +
+    (params.compraNueva && params.creditosExtra ? params.creditosExtra : 0);
 
   const reference = buildReference("plan", params.planId, params.ownerRef);
   const pagoId = await createPendingPago({

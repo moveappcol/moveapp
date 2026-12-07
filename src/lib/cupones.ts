@@ -1,5 +1,6 @@
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
 import { addCreditsByEmail } from "./users";
+import { getSubscriptionByEmail } from "./subscriptions";
 
 /** Mientras dure el lanzamiento, cualquier plan pagado ANTES de esta fecha
  * empieza a correr ese día (no desde hoy) — nadie paga ahora y le vuelven a
@@ -36,7 +37,12 @@ function finDeDiaBogota(fechaISO: string): number {
   return Date.UTC(y, m - 1, d + 1, 5, 0, 0);
 }
 
-export type TipoCupon = "Créditos gratis" | "Descuento";
+/** - "Créditos gratis": se canjean solos, sin pagar nada.
+ * - "Descuento": porcentaje menos en el primer cobro de un plan.
+ * - "Créditos con plan": créditos de regalo que se suman al comprar el
+ *   PRIMER plan (quien ya tuvo un plan no puede usarlo), sin cambiar el
+ *   precio — ej. COUNTRY da 5 créditos extra. */
+export type TipoCupon = "Créditos gratis" | "Descuento" | "Créditos con plan";
 
 export type Cupon = {
   recordId: string;
@@ -57,8 +63,8 @@ export type Cupon = {
 /**
  * Esquema en Airtable — tabla "Cupones":
  *   - Codigo             (texto, sin tilde — se compara sin importar mayúsculas/espacios)
- *   - Tipo                (selección MÚLTIPLE — solo se usa el primer valor: "Créditos gratis" | "Descuento")
- *   - Créditos             (número — para tipo "Créditos gratis")
+ *   - Tipo                (selección MÚLTIPLE — solo se usa el primer valor: "Créditos gratis" | "Descuento" | "Créditos con plan")
+ *   - Créditos             (número — para tipo "Créditos gratis" o "Créditos con plan")
  *   - Descuento              (número — porcentaje, ej. 20 = 20%, para tipo "Descuento")
  *   - Activo                  (selección MÚLTIPLE — no es casilla; se considera activo si
  *      el primer valor es la cadena "true")
@@ -79,7 +85,7 @@ function mapRecordToCupon(
 ): Cupon | null {
   const codigo = ((record.get("Codigo") as string) ?? "").trim();
   const tipo = (record.get("Tipo") as string[] | undefined)?.[0] ?? "";
-  if (!codigo || (tipo !== "Créditos gratis" && tipo !== "Descuento")) return null;
+  if (!codigo || (tipo !== "Créditos gratis" && tipo !== "Descuento" && tipo !== "Créditos con plan")) return null;
 
   return {
     recordId: record.id,
@@ -135,7 +141,7 @@ export async function validateCoupon(code: string): Promise<CuponValidationResul
     return { ok: false, error: "Ese cupón ya alcanzó el máximo de usos." };
   }
 
-  if (cupon.tipo === "Créditos gratis" && (!cupon.creditos || cupon.creditos <= 0)) {
+  if ((cupon.tipo === "Créditos gratis" || cupon.tipo === "Créditos con plan") && (!cupon.creditos || cupon.creditos <= 0)) {
     return { ok: false, error: "Ese cupón no tiene créditos configurados." };
   }
 
@@ -152,6 +158,45 @@ export async function validateCoupon(code: string): Promise<CuponValidationResul
 export async function markCouponRedeemed(recordId: string, usosActuales: number): Promise<void> {
   const base = getAirtableBase();
   await base(CUPONES_TABLE).update([{ id: recordId, fields: { "Usos actuales ": usosActuales + 1 } }]);
+}
+
+export type CuponCompraPlan = {
+  descuento?: number;
+  fechaInicio?: string;
+  creditosExtra?: number;
+  recordId: string;
+  usosActuales: number;
+};
+
+/** El cupón escrito al comprar un plan (web y app), ya revisado en el
+ * servidor — nunca confiar en lo que validó el navegador. Un "Créditos
+ * con plan" solo sirve si la persona nunca ha tenido un plan (no tiene
+ * fila en Suscripciones, en ningún estado). */
+export async function cuponParaCompraDePlan(
+  code: string,
+  correo: string
+): Promise<{ ok: true; cupon: CuponCompraPlan } | { ok: false; error: string }> {
+  const validated = await validateCoupon(code);
+  if (!validated.ok) return validated;
+  const { cupon } = validated;
+  if (cupon.tipo === "Créditos gratis") {
+    return { ok: false, error: "Ese cupón no aplica a un pago con tarjeta." };
+  }
+  if (cupon.tipo === "Créditos con plan") {
+    if (await getSubscriptionByEmail(correo)) {
+      return { ok: false, error: "Ese código es solo para tu primer plan en UNIQUE." };
+    }
+    return { ok: true, cupon: { creditosExtra: cupon.creditos ?? 0, recordId: cupon.recordId, usosActuales: cupon.usosActuales } };
+  }
+  return {
+    ok: true,
+    cupon: {
+      descuento: (cupon.descuentoPorcentaje ?? 0) / 100,
+      fechaInicio: fechaInicioVigente(cupon.inicioDiferido),
+      recordId: cupon.recordId,
+      usosActuales: cupon.usosActuales,
+    },
+  };
 }
 
 export type RedeemFreeCouponResult = { ok: true; credits: number } | { ok: false; error: string };

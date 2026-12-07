@@ -15,6 +15,7 @@ import { findCatalogItem } from "@/lib/orders";
 import { findPagoByReferencia } from "@/lib/pagos";
 import {
   validateCoupon,
+  cuponParaCompraDePlan,
   markCouponRedeemed,
   fechaInicioVigente,
   redeemFreeCouponForEmail,
@@ -49,6 +50,7 @@ export async function checkPagoStatus(referencia: string): Promise<PagoEstadoRes
 export type CouponPreview =
   | { ok: true; tipo: "Créditos gratis"; creditos: number }
   | { ok: true; tipo: "Descuento"; descuentoPorcentaje: number; fechaInicio?: string }
+  | { ok: true; tipo: "Créditos con plan"; creditos: number }
   | { ok: false; error: string };
 
 /** Valida un cupón para mostrarlo en la UI antes de cobrar — no lo marca
@@ -62,6 +64,9 @@ export async function applyCoupon(code: string): Promise<CouponPreview> {
 
   if (result.cupon.tipo === "Créditos gratis") {
     return { ok: true, tipo: "Créditos gratis", creditos: result.cupon.creditos ?? 0 };
+  }
+  if (result.cupon.tipo === "Créditos con plan") {
+    return { ok: true, tipo: "Créditos con plan", creditos: result.cupon.creditos ?? 0 };
   }
   return {
     ok: true,
@@ -118,14 +123,12 @@ export async function subscribeToPlan(
   let cuponRecordId: string | undefined;
   let cuponUsosActuales: number | undefined;
 
+  let creditosExtra: number | undefined;
+
   if (couponCode) {
-    const validated = await validateCoupon(couponCode);
+    const validated = await cuponParaCompraDePlan(couponCode, email);
     if (!validated.ok) return { ok: false, error: validated.error };
-    if (validated.cupon.tipo !== "Descuento") {
-      return { ok: false, error: "Ese cupón no aplica a un pago con tarjeta." };
-    }
-    descuento = (validated.cupon.descuentoPorcentaje ?? 0) / 100;
-    fechaInicio = fechaInicioVigente(validated.cupon.inicioDiferido);
+    ({ descuento, fechaInicio, creditosExtra } = validated.cupon);
     cuponRecordId = validated.cupon.recordId;
     cuponUsosActuales = validated.cupon.usosActuales;
   }
@@ -171,6 +174,7 @@ export async function subscribeToPlan(
     fbc,
     codigoReferido,
     compraNueva: true,
+    creditosExtra,
   });
 
   if (!result.ok) return result;

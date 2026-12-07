@@ -21,6 +21,9 @@ export async function POST(req: Request) {
   const result = await validateCoupon(code);
   if (!result.ok) return NextResponse.json({ ok: false, error: result.error });
 
+  if (result.cupon.tipo === "Créditos con plan") {
+    return NextResponse.json({ ok: true, tipo: "Créditos con plan", creditos: result.cupon.creditos ?? 0 });
+  }
   if (result.cupon.tipo === "Créditos gratis") {
     return NextResponse.json({
       ok: true,

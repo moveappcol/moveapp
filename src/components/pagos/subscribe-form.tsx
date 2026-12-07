@@ -28,7 +28,8 @@ type CouponState =
   | { status: "loading" }
   | { status: "invalid"; error: string }
   | { status: "valid-descuento"; descuentoPorcentaje: number; fechaInicio?: string }
-  | { status: "valid-gratis"; creditos: number };
+  | { status: "valid-gratis"; creditos: number }
+  | { status: "valid-extra"; creditos: number };
 
 type ReferidoState =
   | { status: "idle" }
@@ -113,6 +114,8 @@ export default function SubscribeForm({
     setCouponCode(code);
     if (result.tipo === "Créditos gratis") {
       setCoupon({ status: "valid-gratis", creditos: result.creditos });
+    } else if (result.tipo === "Créditos con plan") {
+      setCoupon({ status: "valid-extra", creditos: result.creditos });
     } else {
       setCoupon({
         status: "valid-descuento",
@@ -143,6 +146,8 @@ export default function SubscribeForm({
       setCouponCode(initialCouponCode);
       if (result.tipo === "Créditos gratis") {
         setCoupon({ status: "valid-gratis", creditos: result.creditos });
+      } else if (result.tipo === "Créditos con plan") {
+        setCoupon({ status: "valid-extra", creditos: result.creditos });
       } else {
         setCoupon({
           status: "valid-descuento",
@@ -273,7 +278,7 @@ export default function SubscribeForm({
         const result = await subscribeToPlan(
           planId,
           tokenId,
-          coupon.status === "valid-descuento" && couponCode ? couponCode : undefined,
+          (coupon.status === "valid-descuento" || coupon.status === "valid-extra") && couponCode ? couponCode : undefined,
           codigoReferidoInput.trim() || undefined
         );
         if (!result.ok) {
@@ -390,6 +395,11 @@ export default function SubscribeForm({
                 {t.subscribe.seCobraHoyAfter}
               </>
             )}
+          </p>
+        )}
+        {coupon.status === "valid-extra" && (
+          <p className="mt-2 font-body text-sm font-medium text-move-green">
+            {t.subscribe.cuponAplicadoExtra(coupon.creditos)}
           </p>
         )}
         {coupon.status === "valid-gratis" && (

@@ -4,7 +4,7 @@ import { chargeSubscriptionPlan } from "@/lib/billing";
 import { upsertSubscription, getSubscriptionByEmail } from "@/lib/subscriptions";
 import { findCatalogItem } from "@/lib/orders";
 import { requireMobileUser, MobileAuthError, mobileAuthErrorResponse } from "@/lib/mobile-auth";
-import { validateCoupon, markCouponRedeemed, fechaInicioVigente, LANZAMIENTO_INICIO_DIFERIDO } from "@/lib/cupones";
+import { cuponParaCompraDePlan, markCouponRedeemed, fechaInicioVigente, LANZAMIENTO_INICIO_DIFERIDO } from "@/lib/cupones";
 import { validarCodigoReferido } from "@/lib/referidos";
 
 export async function POST(req: Request) {
@@ -49,17 +49,12 @@ export async function POST(req: Request) {
   let cuponRecordId: string | undefined;
   let cuponUsosActuales: number | undefined;
 
+  let creditosExtra: number | undefined;
+
   if (couponCode) {
-    const validated = await validateCoupon(couponCode);
+    const validated = await cuponParaCompraDePlan(couponCode, user.email);
     if (!validated.ok) return NextResponse.json({ ok: false, error: validated.error }, { status: 400 });
-    if (validated.cupon.tipo !== "Descuento") {
-      return NextResponse.json(
-        { ok: false, error: "Ese cupón no aplica a un pago con tarjeta." },
-        { status: 400 }
-      );
-    }
-    descuento = (validated.cupon.descuentoPorcentaje ?? 0) / 100;
-    fechaInicioCupon = fechaInicioVigente(validated.cupon.inicioDiferido);
+    ({ descuento, fechaInicio: fechaInicioCupon, creditosExtra } = validated.cupon);
     cuponRecordId = validated.cupon.recordId;
     cuponUsosActuales = validated.cupon.usosActuales;
   }
@@ -102,6 +97,7 @@ export async function POST(req: Request) {
     ownerRef: user.userId,
     fechaInicio,
     compraNueva: true,
+    creditosExtra,
   });
 
   if (!result.ok) {

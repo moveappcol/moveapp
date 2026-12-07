@@ -405,6 +405,8 @@ export const es = {
         `Cupón aplicado: -${pct}% — pagas ${nuevo} en vez de ${original}.`,
       seCobraHoyBefore: "Se cobra hoy, pero tu plan empieza a correr el",
       seCobraHoyAfter: "— tu próximo cobro será un mes después de esa fecha.",
+      cuponAplicadoExtra: (creditos: number) =>
+        `Código aplicado: te regalamos ${creditos} créditos extra con tu primer plan.`,
       cuponAplicadoGratis: (creditos: number) =>
         `Cupón aplicado: te da ${creditos} créditos gratis, sin necesidad de tarjeta.`,
       reclamarCreditosGratis: (creditos: number) => `Reclamar ${creditos} créditos gratis`,

@@ -304,6 +304,12 @@ export async function canjearRegalo(codigo: string, correoDestino: string): Prom
           error: `Este es un código de ${pct}% de descuento para tu primer plan, no un regalo. Ve a Planes, elige tu plan y escríbelo en "Código de descuento" antes de pagar.`,
         };
       }
+      if (cupon.ok && cupon.cupon.tipo === "Créditos con plan") {
+        return {
+          ok: false,
+          error: `Este código te regala ${cupon.cupon.creditos} créditos extra con tu primer plan. Ve a Planes, elige tu plan y escríbelo en "Código de descuento" antes de pagar.`,
+        };
+      }
       return { ok: false, error: "No encontramos ese código." };
     }
 

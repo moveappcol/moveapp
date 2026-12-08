@@ -3,6 +3,7 @@ import { getAirtableBase, escapeFormulaValue } from "./airtable";
 import { getUserCreditsByEmail, deductCredits, addCredits } from "./users";
 import { getClaseById, getClaseByIdBasic, precioEfectivo, invalidateClasesCupos, getAllClasesDeTodosLosGimnasios, claseAbiertaEnFecha } from "./classes";
 import { esFestivo } from "./festivos";
+import { cuentaBloqueada, MENSAJE_RESERVA_BLOQUEADA } from "./antifraude";
 import { toBogotaDateString } from "./liquidaciones";
 import {
   getGymById,
@@ -451,6 +452,10 @@ export async function createReservation(params: ReservationParams): Promise<Book
     if (clase && !claseAbiertaEnFecha({ fecha: fechaISO, soloFestivos: clase.soloFestivos }, gym.horarioFestivos)) {
       return { ok: false, error: "Esta clase no se da este festivo. Mira el horario de festivo del gimnasio." };
     }
+  }
+
+  if (await cuentaBloqueada(userEmail).catch(() => false)) {
+    return { ok: false, error: MENSAJE_RESERVA_BLOQUEADA };
   }
 
   const account = await getUserCreditsByEmail(userEmail);

@@ -1,4 +1,5 @@
 import { chargeWithPaymentSource, crearTransaccionNequi, fetchFreshAcceptanceTokens } from "./wompi";
+import { motivoParaNoCobrar } from "./antifraude";
 import { findCatalogItem, buildReference, buildSueltoItemId } from "./orders";
 import {
   createPendingPago,
@@ -215,6 +216,10 @@ export async function chargeSubscriptionPlan(params: {
 }): Promise<ChargeResult> {
   const item = findCatalogItem("plan", params.planId);
   if (!item) return { ok: false, error: "Plan desconocido." };
+  if (params.compraNueva) {
+    const motivo = await motivoParaNoCobrar(params.correo);
+    if (motivo) return { ok: false, error: motivo };
+  }
 
   const precio = params.descuento ? Math.round(item.price * (1 - params.descuento)) : item.price;
   const plan = CREDIT_PLANS.find((p) => p.id === params.planId);
@@ -307,6 +312,8 @@ export async function chargeCreditosSueltos(params: {
   const itemId = buildSueltoItemId(params.cantidad);
   const item = findCatalogItem("suelto", itemId);
   if (!item) return { ok: false, error: "Cantidad de créditos inválida." };
+  const motivo = await motivoParaNoCobrar(params.correo);
+  if (motivo) return { ok: false, error: motivo };
 
   const reference = buildReference("suelto", itemId, params.ownerRef);
   const pagoId = await createPendingPago({
@@ -350,6 +357,8 @@ export async function cobrarCreditosSueltosConNequi(params: {
 }): Promise<ChargeResult> {
   const telefono = params.telefono.replace(/\D/g, "");
   if (telefono.length !== 10) return { ok: false, error: "Escribe el número de celular de tu cuenta Nequi (10 dígitos)." };
+  const motivo = await motivoParaNoCobrar(params.correo);
+  if (motivo) return { ok: false, error: motivo };
 
   const itemId = buildSueltoItemId(params.cantidad);
   const item = findCatalogItem("suelto", itemId);
@@ -443,6 +452,8 @@ export async function chargeTrial(params: {
 }): Promise<TrialChargeResult> {
   const item = findCatalogItem("prueba", TRIAL_PLAN.id);
   if (!item) return { ok: false, error: "Prueba desconocida." };
+  const motivo = await motivoParaNoCobrar(params.correo);
+  if (motivo) return { ok: false, error: motivo };
 
   const reference = buildReference("prueba", item.id, params.ownerRef);
   const pagoId = await createPendingPago({

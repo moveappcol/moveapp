@@ -31,7 +31,8 @@ export async function startCheckout(kind: PurchaseKind, itemId: string): Promise
   if (kind === "topup") {
     const subscription = await getSubscriptionByEmail(email);
     if (!subscription || subscription.estado !== "Activa") {
-      redirect("/mi-suscripcion?requiere_plan=1");
+      // Los top-ups exigen plan; sin plan, lo que sirve son los créditos sueltos.
+      redirect("/creditos-sueltos");
     }
   }
 

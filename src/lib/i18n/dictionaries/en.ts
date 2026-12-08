@@ -244,7 +244,7 @@ export const en: Dictionary = {
     intro: "This is the complete guide to how UNIQUE works, step by step — from choosing your plan to booking your first class.",
     step1Title: "Choose your credit plan",
     step1P1: "At UNIQUE you don't pay for a single gym, you pay for a monthly credit package. You have three plans — Starter, Balance, or Volume — and you choose the one that best fits how much you train per month.",
-    step1P2: "If you run out of credits in your plan some month, you can buy extra credits (top-ups) without changing plans, as long as you already have an active subscription.",
+    step1P2: "Ran out of credits this month, or want to try a class before choosing a plan? You can buy single credits anytime, with or without a plan — no need to change or cancel anything.",
     step2Title: "See which class you want to take and how much it costs",
     step2P1: "Each gym and each class has its own credit cost — it's not the same value everywhere. Before booking, you can always see exactly how many credits that specific class will cost you, so there are never any surprises or hidden charges.",
     step3Title: "Book and train wherever you want",
@@ -319,7 +319,7 @@ export const en: Dictionary = {
   },
   miSuscripcion: {
     title: "My subscription",
-    requierePlan: "Extra credits can only be bought with an active plan. Subscribe to a plan first.",
+    requierePlan: "Extra credit packs are no longer available. You can now buy single credits, with or without a plan, from \"Single credits\".",
     estadoCancelada: "Your subscription was cancelled — you won't be charged next month. Credits you already bought remain available until they expire.",
     estadoPagoFallido: "We couldn't charge your last renewal. Subscribe again to keep getting credits every month.",
     sinSuscripcion: "You don't have an active subscription yet.",
@@ -539,7 +539,7 @@ export const en: Dictionary = {
         title: "3. Subscriptions, Credits, and Payments",
         paragraphs: [
           "Access to classes is provided through monthly subscription plans (Starter, Balance, Volume, or others UNIQUE may define), each with a credit allotment the User may redeem for bookings within the plan's validity period. Unused credits do not roll over between periods, are non-refundable, and are non-transferable to another User, unless UNIQUE expressly states otherwise for a given plan or promotion. The foregoing is without prejudice to cases where applicable law requires a refund or reimbursement.",
-          'The User may purchase additional credit packages ("top-ups") only while holding an active subscription, under the terms and prices published on the Platform at the time of purchase.',
+          'The User may purchase single credits, with or without an active subscription, under the terms and prices published on the Platform at the time of purchase. Single credits expire one (1) month after purchase.',
           "Payments are processed through the Wompi payment gateway or another gateway UNIQUE may determine. UNIQUE does not store complete card data or other payment instrument details; such information is handled directly by the payment gateway provider under its own policies.",
           "UNIQUE reserves the right to modify prices, plans, and credit equivalencies, giving the User prior notice through the Platform or by email, with reasonable advance notice that will never be less than ten (10) calendar days before the change takes effect on existing subscriptions. Changes will apply prospectively and will not affect already-confirmed bookings. The User may cancel their subscription before the change takes effect.",
         ],

@@ -248,7 +248,7 @@ export const es = {
     intro: "Esta es la guía completa de cómo funciona UNIQUE, paso a paso — desde elegir tu plan hasta reservar tu primera clase.",
     step1Title: "Elige tu plan de créditos",
     step1P1: "En UNIQUE no pagas por un solo gimnasio, pagas por un paquete de créditos mensual. Tienes tres planes — Starter, Balance o Volume — y eliges el que más se adapte a cuánto entrenas al mes.",
-    step1P2: "Si en algún mes se te acaban los créditos de tu plan, puedes comprar créditos adicionales (top-ups) sin cambiar de plan, siempre que ya tengas una suscripción activa.",
+    step1P2: "¿Se te acabaron los créditos del mes, o quieres probar una clase antes de elegir plan? Puedes comprar créditos sueltos cuando quieras, con o sin plan — sin cambiar ni cancelar nada.",
     step2Title: "Mira qué clase quieres tomar y cuánto cuesta",
     step2P1: "Cada gimnasio y cada clase tiene su propio costo en créditos — no es el mismo valor en todos lados. Antes de reservar, siempre puedes ver exactamente cuántos créditos te va a costar esa clase específica, así que nunca hay sorpresas ni cobros ocultos.",
     step3Title: "Reserva y entrena donde quieras",
@@ -324,7 +324,7 @@ export const es = {
   },
   miSuscripcion: {
     title: "Mi suscripción",
-    requierePlan: "Los créditos adicionales solo se pueden comprar con un plan activo. Suscríbete a un plan primero.",
+    requierePlan: "Los paquetes de créditos adicionales ya no existen. Ahora puedes comprar créditos sueltos, con o sin plan, desde \"Créditos sueltos\".",
     estadoCancelada: "Tu suscripción quedó cancelada — no se te va a cobrar el siguiente mes. Tus créditos ya comprados siguen disponibles hasta que venzan.",
     estadoPagoFallido: "No pudimos cobrar tu última renovación. Vuelve a suscribirte para seguir recibiendo créditos cada mes.",
     sinSuscripcion: "Todavía no tienes una suscripción activa.",
@@ -544,7 +544,7 @@ export const es = {
         title: "3. Suscripciones, Créditos y Pagos",
         paragraphs: [
           'El acceso a las clases se realiza mediante planes de suscripción mensual (Starter, Balance, Volumen u otros que UNIQUE defina), cada uno con una asignación de créditos que el Usuario puede redimir en reservas dentro de la vigencia del plan. Los créditos no utilizados no son acumulables entre periodos, no son reembolsables, ni transferibles a otro Usuario, salvo que UNIQUE indique expresamente lo contrario para un plan o promoción determinada. Lo anterior se entiende sin perjuicio de los casos en que la ley aplicable exija devolución o restitución.',
-          'El Usuario podrá adquirir paquetes adicionales de créditos ("top-ups") únicamente si mantiene una suscripción activa, en las condiciones y precios publicados en la Plataforma en el momento de la compra.',
+          'El Usuario podrá adquirir créditos sueltos, tenga o no una suscripción activa, en las condiciones y precios publicados en la Plataforma en el momento de la compra. Los créditos sueltos vencen un (1) mes después de su compra.',
           "Los pagos se procesan a través de la pasarela de pagos Wompi u otra que UNIQUE determine. UNIQUE no almacena datos completos de tarjetas u otros instrumentos de pago; dicha información es tratada directamente por el proveedor de la pasarela de pagos bajo sus propias políticas.",
           "UNIQUE se reserva el derecho de modificar precios, planes y equivalencias de créditos, dando aviso previo al Usuario a través de la Plataforma o por correo electrónico, con una antelación razonable que en ningún caso será inferior a diez (10) días calendario antes de que el cambio surta efectos frente a suscripciones vigentes. Las modificaciones serán prospectivas y no afectarán reservas ya confirmadas. El Usuario podrá cancelar su suscripción antes de la entrada en vigor del cambio.",
         ],

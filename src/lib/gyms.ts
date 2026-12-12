@@ -1,4 +1,5 @@
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
+import { cierresDeGimnasio, type CierreGimnasio } from "./cierres";
 import { cached } from "./server-cache";
 
 const CACHE_TTL_MS = 10_000;
@@ -102,6 +103,9 @@ export type Gym = {
    * - "cerrado": ninguna clase ese día.
    * Opcional porque los datos de prueba no lo traen — undefined = "normal". */
   horarioFestivos?: HorarioFestivos;
+  /** Vacaciones del gimnasio (ver cierres.ts). Opcional por los datos de
+   * prueba — undefined = nunca cierra. */
+  cierres?: CierreGimnasio[];
 };
 
 export type HorarioFestivos = "normal" | "especial" | "cerrado";
@@ -396,6 +400,7 @@ function mapRecordToGym(record: any): Gym {
     bookingCutoffMinutes: Number(record.get("Minutos de corte reserva")) || DEFAULT_BOOKING_CUTOFF_MINUTES,
     order: record.get("Orden") !== undefined && record.get("Orden") !== "" ? Number(record.get("Orden")) : null,
     horarioFestivos: normalizeHorarioFestivos(record.get("Horario en festivos")),
+    cierres: cierresDeGimnasio(record.id),
   };
 }
 

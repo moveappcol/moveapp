@@ -1,0 +1,30 @@
+import { describe, it, expect } from "vitest";
+import { cierreEnFecha, cierresDeGimnasio, diaDeRegreso } from "@/lib/cierres";
+
+describe("cierres de gimnasios por vacaciones", () => {
+  const balance = cierresDeGimnasio("recVPaMkTEId9LW8X");
+  const lucky = cierresDeGimnasio("recrom0vViErPkLSV");
+
+  it("Balance & Body Lab cierra del 20 de diciembre al 5 de enero, las dos fechas incluidas", () => {
+    expect(cierreEnFecha(balance, "2026-12-19")).toBeNull();
+    expect(cierreEnFecha(balance, "2026-12-20")).not.toBeNull();
+    expect(cierreEnFecha(balance, "2027-01-05")).not.toBeNull();
+    expect(cierreEnFecha(balance, "2027-01-06")).toBeNull();
+  });
+
+  it("Lucky Girl Pilates cierra del 22 de diciembre al 6 de enero", () => {
+    expect(cierreEnFecha(lucky, "2026-12-21")).toBeNull();
+    expect(cierreEnFecha(lucky, "2026-12-22")).not.toBeNull();
+    expect(cierreEnFecha(lucky, "2027-01-06")).not.toBeNull();
+    expect(cierreEnFecha(lucky, "2027-01-07")).toBeNull();
+  });
+
+  it("vuelve a abrir el día siguiente al último día cerrado, cruzando de año", () => {
+    expect(diaDeRegreso(balance[0])).toBe("2027-01-06");
+    expect(diaDeRegreso({ desde: "2026-12-20", hasta: "2026-12-31" })).toBe("2027-01-01");
+  });
+
+  it("un gimnasio sin cierres nunca está cerrado", () => {
+    expect(cierreEnFecha(cierresDeGimnasio("recOtro"), "2026-12-25")).toBeNull();
+  });
+});

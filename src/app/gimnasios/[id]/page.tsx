@@ -152,6 +152,7 @@ export default async function GymPage({
           targetClaseId={targetClaseId}
           modoPlano={esGimnasioDeExperiencias(gym.name)}
           paseGratisVence={paseGratisVence}
+          cierres={gym.cierres}
         />
       </div>
 

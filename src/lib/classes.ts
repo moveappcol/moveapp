@@ -10,6 +10,7 @@ import {
 } from "./liquidaciones";
 import { getGymBillingInfo, getGyms, esGimnasioDeExperiencias, attachmentDisplayUrl, type Attachment, type HorarioFestivos } from "./gyms";
 import { esFestivo, siguienteFestivo } from "./festivos";
+import { cierreEnFecha } from "./cierres";
 
 const CACHE_TTL_MS = 5_000;
 const CLASES_CON_CUPOS_CACHE_KEY = "classes:allWithCupos";
@@ -254,6 +255,7 @@ async function getAllClasesConCupos(): Promise<Clase[]> {
       getGyms(),
     ]);
     const modoFestivos = new Map(gyms.map((g) => [g.id, g.horarioFestivos]));
+    const cierres = new Map(gyms.map((g) => [g.id, g.cierres ?? []]));
 
     return records
       .filter((record) => Boolean(record.get("Clase")))
@@ -262,7 +264,12 @@ async function getAllClasesConCupos(): Promise<Clase[]> {
         const key = horario ? `${record.id}|${horario}` : "";
         return mapRecordToClase(record, activeCounts.get(key) ?? 0);
       })
-      .filter((clase) => claseAbiertaEnFecha(clase, modoFestivos.get(clase.gimnasioId ?? "")));
+      .filter((clase) => claseAbiertaEnFecha(clase, modoFestivos.get(clase.gimnasioId ?? "")))
+      // Gimnasio de vacaciones ese día (ver cierres.ts): la clase no se da.
+      .filter(
+        (clase) =>
+          !clase.fecha || !cierreEnFecha(cierres.get(clase.gimnasioId ?? "") ?? [], toBogotaDateString(clase.fecha))
+      );
   });
 }
 

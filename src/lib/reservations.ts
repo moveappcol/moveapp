@@ -1,4 +1,5 @@
 import { getPaseDisponible, marcarPaseUsado, devolverPaseDeReserva } from "./challenge";
+import { cierreEnFecha } from "./cierres";
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
 import { getUserCreditsByEmail, deductCredits, addCredits } from "./users";
 import { getClaseById, getClaseByIdBasic, precioEfectivo, invalidateClasesCupos, getAllClasesDeTodosLosGimnasios, claseAbiertaEnFecha } from "./classes";
@@ -452,6 +453,12 @@ export async function createReservation(params: ReservationParams): Promise<Book
     if (clase && !claseAbiertaEnFecha({ fecha: fechaISO, soloFestivos: clase.soloFestivos }, gym.horarioFestivos)) {
       return { ok: false, error: "Esta clase no se da este festivo. Mira el horario de festivo del gimnasio." };
     }
+  }
+
+  // Gimnasio de vacaciones (ver cierres.ts): aunque alguien tenga el link
+  // de una clase de esas fechas, no se puede reservar.
+  if (gym && cierreEnFecha(gym.cierres ?? [], toBogotaDateString(fechaISO))) {
+    return { ok: false, error: "El gimnasio está de vacaciones en esa fecha. ¡Felices fiestas!" };
   }
 
   if (await cuentaBloqueada(userEmail).catch(() => false)) {

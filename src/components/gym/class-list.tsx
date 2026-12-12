@@ -8,6 +8,7 @@ import { bookClass } from "@/app/gimnasios/[id]/actions";
 import { precioEfectivo, type Clase } from "@/lib/classes";
 import { DAY_KEY_FORMATTER, semanaActual, formatHora, formatFechaLarga, claseYaPaso } from "@/lib/dias";
 import type { BookingResult } from "@/lib/reservations";
+import { cierreEnFecha, diaDeRegreso, type CierreGimnasio } from "@/lib/cierres";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locale";
@@ -361,6 +362,36 @@ function ClaseCard({
   );
 }
 
+/** Letrero de "estamos de vacaciones" para los días en que el gimnasio
+ * cierra (ver cierres.ts). */
+function LetreroVacaciones({
+  cierre,
+  locale,
+  t,
+}: {
+  cierre: CierreGimnasio;
+  locale: Locale;
+  t: Dictionary["gimnasio"];
+}) {
+  const regreso = formatFechaLarga(`${diaDeRegreso(cierre)}T12:00:00-05:00`, locale).replace(",", "");
+  return (
+    <div className="relative overflow-hidden rounded-3xl bg-move-green px-6 py-8 text-center">
+      <span aria-hidden className="absolute left-4 top-3 -rotate-12 text-2xl">🎄</span>
+      <span aria-hidden className="absolute right-5 top-4 rotate-12 text-2xl">🌴</span>
+      <span aria-hidden className="absolute bottom-3 left-6 text-xl">✨</span>
+      <span aria-hidden className="absolute bottom-4 right-6 -rotate-6 text-2xl">🎁</span>
+      <p className="font-heading text-xs font-bold uppercase tracking-[0.25em] text-move-coral">
+        {t.vacacionesKicker}
+      </p>
+      <p className="mt-2 font-heading text-2xl font-extrabold text-white">{t.vacacionesTitulo}</p>
+      <p className="mx-auto mt-2 max-w-sm font-body text-sm text-white/75">{t.vacacionesTexto}</p>
+      <p className="mt-4 inline-block rounded-full bg-move-lime px-4 py-2 font-heading text-sm font-bold text-move-green">
+        {t.vacacionesRegreso(regreso)}
+      </p>
+    </div>
+  );
+}
+
 export default function ClassList({
   gimnasioId,
   classes,
@@ -373,8 +404,12 @@ export default function ClassList({
   targetClaseId,
   modoPlano,
   paseGratisVence,
+  cierres = [],
 }: {
   gimnasioId: string;
+  /** Vacaciones del gimnasio (ver cierres.ts): esos días sale el letrero
+   * de vacaciones en vez de "no hay clases". */
+  cierres?: CierreGimnasio[];
   classes: Clase[];
   waitlistStatus?: WaitlistStatusMap;
   reservedClaseIds?: string[];
@@ -427,7 +462,9 @@ export default function ClassList({
     el.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
+  const cierreHoy = cierreEnFecha(cierres, semana[0].key);
   if (classes.length === 0) {
+    if (cierreHoy) return <LetreroVacaciones cierre={cierreHoy} locale={locale} t={t} />;
     return <p className="font-body text-sm text-move-green/60">{t.sinClasesProgramadas}</p>;
   }
 
@@ -502,7 +539,9 @@ export default function ClassList({
           </span>
         </p>
 
-        {clasesDelDia.length === 0 ? (
+        {clasesDelDia.length === 0 && cierreEnFecha(cierres, diaActivo.key) ? (
+          <LetreroVacaciones cierre={cierreEnFecha(cierres, diaActivo.key)!} locale={locale} t={t} />
+        ) : clasesDelDia.length === 0 ? (
           <p className="font-body text-sm text-move-green/60">{t.noHayClasesEsteDia}</p>
         ) : (
           <ul className="space-y-4">

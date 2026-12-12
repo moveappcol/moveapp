@@ -195,7 +195,8 @@ function ClaseCard({
           )}
           {!clase.proximamente && <CuposAviso cuposDisponibles={clase.cuposDisponibles} t={t} />}
         </div>
-        {!clase.linkExterno && (
+        {/* "Próximamente": se anuncia sin precio todavía (ver proximamente en classes.ts). */}
+        {!clase.linkExterno && !clase.proximamente && (
           <span className="whitespace-nowrap rounded-full bg-move-coral/10 px-3 py-1 font-heading text-xs font-semibold text-move-coral">
             {precioEfectivo(clase) < clase.credits && (
               <span className="mr-1 text-move-green/40 line-through">{clase.credits}</span>

@@ -205,14 +205,16 @@ export default function ClassesByDayExplorer({
                           {clase.fecha ? formatHora(clase.fecha, locale) : t.horaPorConfirmar}
                         </p>
                       </div>
-                      <span className="whitespace-nowrap rounded-full bg-move-coral/10 px-3 py-1 font-heading text-xs font-semibold text-move-coral">
-                        {precioEfectivo(clase) < clase.credits && (
-                          <span className="mr-1 text-move-green/40 line-through">
-                            {clase.credits}
-                          </span>
-                        )}
-                        {precioEfectivo(clase)} {locale === "en" ? "credits" : "créditos"}
-                      </span>
+                      {!clase.proximamente && (
+                        <span className="whitespace-nowrap rounded-full bg-move-coral/10 px-3 py-1 font-heading text-xs font-semibold text-move-coral">
+                          {precioEfectivo(clase) < clase.credits && (
+                            <span className="mr-1 text-move-green/40 line-through">
+                              {clase.credits}
+                            </span>
+                          )}
+                          {precioEfectivo(clase)} {locale === "en" ? "credits" : "créditos"}
+                        </span>
+                      )}
                     </div>
 
                     {clase.descripcion && (

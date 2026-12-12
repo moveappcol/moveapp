@@ -175,6 +175,9 @@ export const en: Dictionary = {
     recomendaciones: "Recommendations",
     parqueaderosCercanos: "Nearby parking",
     leyendaMapa: "🟢 Gym · 🔴 Parking",
+    avisoNavidadTitulo: "🎄 Holiday season hours",
+    avisoNavidadTexto:
+      "Until January 11, gyms may change their hours or close on some days, especially December 24, 25 and 31 and January 1. Double-check your class day and time before booking.",
     clasesDisponibles: "Available classes",
     limiteMensual: "You can book at this gym a maximum of 3 times per month.",
     cancelacionPorAforo:

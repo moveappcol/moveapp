@@ -178,6 +178,9 @@ export const es = {
     recomendaciones: "Recomendaciones",
     parqueaderosCercanos: "Parqueaderos cercanos",
     leyendaMapa: "🟢 Gimnasio · 🔴 Parqueadero",
+    avisoNavidadTitulo: "🎄 Horarios de temporada navideña",
+    avisoNavidadTexto:
+      "Hasta el 11 de enero, los gimnasios pueden cambiar sus horarios o cerrar algunos días, sobre todo el 24, 25 y 31 de diciembre y el 1 de enero. Revisa bien el día y la hora de tu clase antes de reservar.",
     clasesDisponibles: "Clases disponibles",
     limiteMensual: "Puedes reservar en este gimnasio un máximo de 3 veces al mes.",
     cancelacionPorAforo:

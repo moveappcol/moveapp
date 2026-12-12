@@ -20,6 +20,7 @@ import PhotoGallery from "@/components/gym/photo-gallery";
 import ViewTracker from "@/components/analytics/view-tracker";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { esTemporadaNavidena } from "@/lib/temporada-navidena";
 
 function InfoSection({ title, text }: { title: string; text: string | null }) {
   if (!text) return null;
@@ -123,6 +124,13 @@ export default async function GymPage({
       {gym.photoDetailUrls.length > 0 && (
         <div className="mt-6">
           <PhotoGallery photos={gym.photoDetailUrls} alt={gym.name} />
+        </div>
+      )}
+
+      {esTemporadaNavidena() && (
+        <div className="mt-8 rounded-2xl border border-move-coral/30 bg-move-coral/5 p-4">
+          <p className="font-heading text-sm font-bold text-move-green">{t.avisoNavidadTitulo}</p>
+          <p className="mt-1 font-body text-sm text-move-green/80">{t.avisoNavidadTexto}</p>
         </div>
       )}
 

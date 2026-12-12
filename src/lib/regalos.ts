@@ -7,6 +7,9 @@ import { findCatalogItem, parseRegaloItemId } from "./orders";
 import { CIUDAD_REGALO_FISICO } from "./credits-pricing";
 import { validateCoupon, redeemFreeCouponForEmail } from "./cupones";
 import { getSubscriptionByEmail, upsertSubscription, extenderPlanDeRegalo } from "./subscriptions";
+import { sendRegaloActivadoEmail } from "./email";
+
+const OWNER_EMAIL = "gerencia@uniqueappcol.com";
 
 /**
  * Esquema en Airtable — tabla "Regalosnavidad" (un plan comprado como regalo,
@@ -294,7 +297,17 @@ export async function canjearRegalo(codigo: string, correoDestino: string): Prom
       // misma entrada ("¿Te regalaron un plan? Canjéalo aquí").
       const cupon = await validateCoupon(codigo);
       if (cupon.ok && cupon.cupon.tipo === "Créditos gratis") {
-        return redeemFreeCouponForEmail(correoDestino, codigo);
+        const canje = await redeemFreeCouponForEmail(correoDestino, codigo);
+        if (canje.ok) {
+          await sendRegaloActivadoEmail({
+            ownerEmail: OWNER_EMAIL,
+            codigo: cupon.cupon.codigo,
+            correoDestino,
+            creditos: canje.credits,
+            detalle: "Cupón de créditos gratis",
+          });
+        }
+        return canje;
       }
       if (cupon.ok && cupon.cupon.tipo === "Descuento") {
         const pct = cupon.cupon.descuentoPorcentaje ?? 0;
@@ -370,6 +383,15 @@ export async function canjearRegalo(codigo: string, correoDestino: string): Prom
         estado: "Cancelada",
       });
     }
+
+    await sendRegaloActivadoEmail({
+      ownerEmail: OWNER_EMAIL,
+      codigo: regalo.codigo,
+      correoDestino,
+      creditos: plan.credits,
+      detalle: `Tarjeta de regalo ${regalo.tipo.toLowerCase()} · Plan ${plan.name} · ${regalo.meses === 1 ? "1 mes" : `${regalo.meses} meses`}`,
+      compradoPor: [regalo.compradoPorNombre, regalo.compradoPorCorreo].filter(Boolean).join(" · ") || null,
+    });
 
     return { ok: true, credits: plan.credits };
   });

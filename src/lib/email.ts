@@ -999,6 +999,46 @@ export async function sendGiftFisicaCompraEmail(params: {
   });
 }
 
+/** Aviso a gerencia cada vez que alguien canjea un código en "Canjear":
+ * una tarjeta de regalo (virtual o física) o un cupón de créditos gratis
+ * escrito ahí mismo (ej. las tarjetas físicas de 16 créditos). */
+export async function sendRegaloActivadoEmail(params: {
+  ownerEmail: string;
+  codigo: string;
+  correoDestino: string;
+  creditos: number;
+  /** "Tarjeta de regalo · Plan Starter · Física" o "Cupón de créditos gratis". */
+  detalle: string;
+  compradoPor?: string | null;
+}): Promise<void> {
+  const fecha = new Date().toLocaleString("es-CO", {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone: "America/Bogota",
+  });
+  const html = `
+    <div style="font-family: sans-serif;">
+      <p style="font-size:18px;font-weight:800;color:#063009;margin:0 0 20px;">🎁 Activaron un código de regalo</p>
+      <p><strong>Código:</strong> ${escapeHtml(params.codigo)}</p>
+      <p><strong>Qué era:</strong> ${escapeHtml(params.detalle)}</p>
+      <p><strong>Créditos entregados:</strong> ${params.creditos}</p>
+      <p><strong>Lo activó:</strong> ${escapeHtml(params.correoDestino)}</p>
+      ${params.compradoPor ? `<p><strong>Lo compró:</strong> ${escapeHtml(params.compradoPor)}</p>` : ""}
+      <p><strong>Fecha:</strong> ${escapeHtml(fecha)}</p>
+    </div>
+  `;
+
+  try {
+    await sendEmail({
+      to: [params.ownerEmail],
+      subject: `🎁 Código activado — ${params.codigo} (${params.correoDestino})`,
+      html,
+    });
+  } catch {
+    // No bloquea el canje ya hecho — si falla, simplemente no llega.
+  }
+}
+
 /** Va directo a la persona que recibe el regalo (cuando el comprador usa el
  * formulario "Enviar a un amigo" en /regalar/voucher/[codigo]) — mismo
  * código, pero con el mensaje enfocado en cómo activarlo, no en la compra. */

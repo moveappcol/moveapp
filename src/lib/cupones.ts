@@ -75,8 +75,11 @@ export type Cupon = {
  */
 const CUPONES_TABLE = "Cupones";
 
+/** Sin guiones ni espacios: las tarjetas físicas traen el código como
+ * "UBFY-UGU9" y mucha gente lo escribe pegado ("UBFYUGU9") — igual que
+ * codigoComparable en regalos.ts. */
 function normalizeCode(code: string): string {
-  return code.trim().toUpperCase();
+  return code.toUpperCase().replace(/[-\s]/g, "");
 }
 
 function mapRecordToCupon(
@@ -113,13 +116,15 @@ export type CuponValidationResult =
  * cargar). Una de las páginas más visitadas del sitio haciendo un
  * select().all() en cada carga fue una causa fuerte de pasarse el límite
  * mensual de llamadas a Airtable. Ahora se filtra por código del lado del
- * servidor — UPPER(TRIM(...)) porque normalizeCode hace lo mismo en JS. */
+ * servidor — sin guiones ni espacios en los dos lados, como normalizeCode
+ * en JS. */
 export async function validateCoupon(code: string): Promise<CuponValidationResult> {
   const base = getAirtableBase();
   const target = normalizeCode(code);
+  if (!target) return { ok: false, error: "Ese cupón no existe." };
   const records = await base(CUPONES_TABLE)
     .select({
-      filterByFormula: `UPPER(TRIM({Codigo})) = "${escapeFormulaValue(target)}"`,
+      filterByFormula: `SUBSTITUTE(SUBSTITUTE(UPPER({Codigo}), "-", ""), " ", "") = "${escapeFormulaValue(target)}"`,
       maxRecords: 1,
     })
     .all();

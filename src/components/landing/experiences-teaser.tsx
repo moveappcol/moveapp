@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { gymPath } from "@/lib/slug";
 import { getGyms, esGimnasioDeExperiencias } from "@/lib/gyms";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -19,7 +20,7 @@ export default async function ExperiencesTeaser() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
       <Link
-        href={`/gimnasios/${gym.id}`}
+        href={gymPath(gym)}
         className="group flex items-center gap-4 overflow-hidden rounded-2xl border border-move-green/10 bg-white p-3 transition-shadow hover:shadow-md sm:gap-5 sm:p-4"
       >
         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl sm:h-24 sm:w-32">

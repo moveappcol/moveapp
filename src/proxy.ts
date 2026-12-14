@@ -24,7 +24,20 @@ const HANDSHAKE_RETRY_PARAM = "_authretry";
  * cliente de la app después de negar el permiso de App Tracking
  * Transparency, así que se quitan de toda respuesta a /api/mobile — la
  * app nunca las necesita para nada. */
+/** La misma página también respondía en la dirección de Railway
+ * (move-web-production.up.railway.app): eso divide las mediciones y le
+ * muestra a Google dos copias. Toda visita ahí se manda, con su ruta, a
+ * la dirección oficial. */
+const DOMINIO_OFICIAL = "www.uniqueappcol.com";
+const DOMINIOS_VIEJOS = new Set(["move-web-production.up.railway.app"]);
+
 export default async function proxy(req: NextRequest, event: NextFetchEvent) {
+  const host = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "").split(":")[0];
+  if (DOMINIOS_VIEJOS.has(host) && !req.nextUrl.pathname.startsWith("/api/")) {
+    const destino = new URL(req.nextUrl.pathname + req.nextUrl.search, `https://${DOMINIO_OFICIAL}`);
+    return NextResponse.redirect(destino, 308);
+  }
+
   let res;
   try {
     res = await withClerk(req, event);

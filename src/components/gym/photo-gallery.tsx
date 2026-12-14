@@ -11,14 +11,31 @@ export default function PhotoGallery({
   photos,
   alt,
   fullPhotos,
+  variant = "grid",
+  soloLightbox = false,
+  abiertaEn,
+  onClose,
 }: {
+  /** Solo el visor a pantalla completa, abierto en `abiertaEn`, sin la
+   * grilla (para la foto grande de una experiencia, que ya se ve en su
+   * tarjeta). `onClose` avisa al cerrarlo. */
+  soloLightbox?: boolean;
+  abiertaEn?: number;
+  onClose?: () => void;
   photos: string[];
   alt: string;
+  /** "carrusel": fotos grandes que se deslizan de lado, para arriba de la
+   * página del gimnasio. */
+  variant?: "grid" | "carrusel";
   /** Versión en resolución completa de las mismas fotos, para el lightbox —
    * si no viene, el lightbox usa `photos`. */
   fullPhotos?: string[];
 }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [openIndex, setOpenIndex] = useState<number | null>(soloLightbox ? abiertaEn ?? 0 : null);
+  // En modo soloLightbox, cerrar el visor le avisa a quien lo abrió.
+  useEffect(() => {
+    if (soloLightbox && openIndex === null) onClose?.();
+  }, [soloLightbox, openIndex, onClose]);
 
   useEffect(() => {
     if (openIndex === null) return;
@@ -34,19 +51,29 @@ export default function PhotoGallery({
 
   return (
     <>
-      <div className="grid grid-cols-3 gap-3">
+      {!soloLightbox && <div
+        className={
+          variant === "carrusel"
+            ? "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+            : "grid grid-cols-3 gap-3"
+        }
+      >
         {photos.map((url, i) => (
           <button
             key={url}
             type="button"
             onClick={() => setOpenIndex(i)}
-            className="aspect-square w-full overflow-hidden rounded-2xl"
+            className={
+              variant === "carrusel"
+                ? `aspect-[4/3] shrink-0 snap-center overflow-hidden rounded-3xl ${photos.length > 1 ? "w-[85%] sm:w-[70%]" : "w-full"}`
+                : "aspect-square w-full overflow-hidden rounded-2xl"
+            }
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt={alt} className="h-full w-full object-cover" />
           </button>
         ))}
-      </div>
+      </div>}
 
       {openIndex !== null &&
         createPortal(

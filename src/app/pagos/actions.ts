@@ -22,11 +22,11 @@ export async function startCheckout(kind: PurchaseKind, itemId: string): Promise
   if (!userId) redirect("/iniciar-sesion");
 
   const item = findCatalogItem(kind, itemId);
-  if (!item) redirect("/#planes");
+  if (!item) redirect("/planes");
 
   const user = await currentUser();
   const email = user?.primaryEmailAddress?.emailAddress;
-  if (!email) redirect("/#planes");
+  if (!email) redirect("/planes");
 
   if (kind === "topup") {
     const subscription = await getSubscriptionByEmail(email);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { gymSlug } from "@/lib/slug";
 import Link from "next/link";
 import { precioEfectivo, type Clase } from "@/lib/classes";
 import {
@@ -15,7 +16,7 @@ import {
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locale";
 
-export type GymInfo = { name: string; activities: string[] };
+export type GymInfo = { name: string; activities: string[]; photoUrl?: string | null };
 
 export default function ClassesByDayExplorer({
   classes,
@@ -190,9 +191,24 @@ export default function ClassesByDayExplorer({
               return (
                 <li key={clase.id}>
                   <Link
-                    href={`/gimnasios/${clase.gimnasioId}?clase=${clase.id}`}
-                    className="block h-full rounded-2xl border border-move-green/10 bg-white p-5 transition-shadow hover:shadow-md"
+                    href={`${gym ? `/gimnasios/${gymSlug(gym.name)}` : `/gimnasios/${clase.gimnasioId}`}?clase=${clase.id}`}
+                    className="flex h-full gap-3 rounded-2xl border border-move-green/10 bg-white p-4 transition-shadow hover:shadow-md sm:p-5"
                   >
+                    {/* Foto pequeña del gimnasio a la izquierda: se ve de un vistazo dónde es la clase. */}
+                    {gym?.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={gym.photoUrl}
+                        alt={gym.name}
+                        loading="lazy"
+                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-move-green/5 font-heading text-lg font-bold text-move-green/40">
+                        {(gym?.name ?? "U").trim().charAt(0)}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
                     <p className="font-heading text-xs font-semibold uppercase tracking-wide text-move-coral">
                       {gym?.name ?? t.gimnasioGenerico}
                     </p>
@@ -241,6 +257,7 @@ export default function ClassesByDayExplorer({
                         <path d="M9 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </span>
+                    </div>
                   </Link>
                 </li>
               );

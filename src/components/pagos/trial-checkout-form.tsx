@@ -24,7 +24,10 @@ export default function TrialCheckoutForm({
   permalinkAcceptance,
   permalinkPersonalAuth,
   locale,
+  volver = null,
 }: {
+  /** Clase a la que volver después del pago (ver /prueba). */
+  volver?: string | null;
   /** Fecha estimada de fin, formateada — la real la confirma el servidor
    * tras el pago (se muestra en el modal de éxito). */
   fechaFinEstimada: string;
@@ -146,7 +149,7 @@ export default function TrialCheckoutForm({
                 return;
               }
             }
-            setTimeout(() => router.push("/mi-suscripcion"), 2500);
+            setTimeout(() => router.push(volver ?? "/mi-suscripcion"), 2500);
             return;
           }
           setError(result.error);
@@ -185,8 +188,8 @@ export default function TrialCheckoutForm({
               year: "numeric",
             }) : fechaFinEstimada
           )}
-          buttonLabel={t.verMiPerfil}
-          onClose={() => router.push("/mi-suscripcion")}
+          buttonLabel={volver ? t.trial.reservarMiClase : t.verMiPerfil}
+          onClose={() => router.push(volver ?? "/mi-suscripcion")}
         />
       </>
     );

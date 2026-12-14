@@ -12,6 +12,7 @@ import { getActiveReservationClaseIds } from "@/lib/reservations";
 import { getUserCreditsByEmail } from "@/lib/users";
 import { getParqueaderosForGym } from "@/lib/parqueaderos";
 import { gymConFotosEstables } from "@/lib/fotos-estables";
+import { getCalificacionGimnasio, getCalificacionRed } from "@/lib/calificaciones";
 
 export async function GET(
   _req: Request,
@@ -28,7 +29,11 @@ export async function GET(
   }
 
   const classes = await getClassesForGym(id);
-  const parqueaderos = await getParqueaderosForGym(id);
+  const [parqueaderos, calificacion, calificacionRed] = await Promise.all([
+    getParqueaderosForGym(id),
+    getCalificacionGimnasio(id),
+    getCalificacionRed(),
+  ]);
 
   // Explorar gimnasios no requiere cuenta — solo se calculan las clases ya
   // reservadas si hay sesión iniciada; sin cuenta, la lista queda vacía.
@@ -50,6 +55,8 @@ export async function GET(
     gym: gymConFotosEstables(gym),
     classes,
     parqueaderos,
+    calificacion,
+    calificacionRed,
     reservedClaseIds,
     reservasAbiertas,
     reservasAbrenLabel: reservationsOpenLabel("es"),

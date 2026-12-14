@@ -14,12 +14,12 @@ export default async function Header() {
   const dict = getDictionary(locale);
 
   const NAV_LINKS = [
-    { href: "/#gimnasios", label: dict.header.navGimnasios },
+    { href: "/gimnasios", label: dict.header.navGimnasios },
     { href: "/experiencias", label: dict.header.navExperiencias },
-    { href: "/#planes", label: dict.header.navPlanes },
+    { href: "/planes", label: dict.header.navPlanes },
     { href: "/como-funciona", label: dict.header.navComoFunciona },
     { href: "/sobre-nosotros", label: dict.header.navSobreNosotros },
-    { href: "/#contacto", label: dict.header.navContacto },
+    { href: "/contacto", label: dict.header.navContacto },
   ];
 
   const SIGNED_IN_NAV_LINKS = [

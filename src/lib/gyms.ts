@@ -1,4 +1,5 @@
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
+import { gymSlug } from "./slug";
 import { cierresDeGimnasio, type CierreGimnasio } from "./cierres";
 import { cached } from "./server-cache";
 
@@ -455,6 +456,14 @@ export async function getGyms(): Promise<{ gyms: Gym[]; usingMockData: boolean }
 
     return { gyms, usingMockData: false };
   });
+}
+
+/** Un gimnasio por su dirección legible (ver gymSlug) o por su id de
+ * Airtable — la página /gimnasios/[id] acepta los dos. */
+export async function getGymBySlugOrId(slugOrId: string): Promise<Gym | null> {
+  if (/^rec[A-Za-z0-9]{14}$/.test(slugOrId)) return getGymById(slugOrId);
+  const { gyms } = await getGyms();
+  return gyms.find((g) => gymSlug(g.name) === slugOrId) ?? null;
 }
 
 export async function getGymById(id: string): Promise<Gym | null> {

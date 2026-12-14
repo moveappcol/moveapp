@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { gymPath } from "@/lib/slug";
 import Link from "next/link";
 import { type Gym, esGimnasioDeExperiencias } from "@/lib/gyms";
 import { distanceKm } from "@/lib/geo";
@@ -130,7 +131,7 @@ export default function GymsExplorer({
           const esExperiencia = esGimnasioDeExperiencias(gym.name);
           return (
             <Link
-              href={`/gimnasios/${gym.id}`}
+              href={gymPath(gym)}
               key={gym.id}
               className={`block overflow-hidden rounded-2xl border transition-shadow hover:shadow-md ${
                 esExperiencia ? "border-move-coral/40 bg-move-coral/5" : "border-move-green/10"

@@ -168,6 +168,7 @@ function ClaseCard({
     null
   );
   const [dismissed, setDismissed] = useState(false);
+  const [fotoAbierta, setFotoAbierta] = useState(false);
   const justBooked = bookState?.ok && !dismissed;
   const [showConfirmBeforeBook, setShowConfirmBeforeBook] = useState(false);
   const [usandoPase, setUsandoPase] = useState(false);
@@ -180,6 +181,25 @@ function ClaseCard({
         highlighted ? "border-move-coral ring-2 ring-move-coral/40" : "border-move-green/10"
       }`}
     >
+      {/* Experiencias: cada una como un evento, con su foto grande y la fecha encima. */}
+      {mostrarFotos && clase.fotos.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setFotoAbierta(true)}
+          className="relative -mx-5 -mt-5 mb-4 block aspect-[16/10] w-[calc(100%+2.5rem)] overflow-hidden rounded-t-2xl"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={clase.fotos[0]} alt={clase.name} className="h-full w-full object-cover" />
+          {clase.fecha && (
+            <span className="absolute left-3 top-3 rounded-full bg-white px-3 py-1 font-heading text-xs font-bold text-move-green first-letter:uppercase">
+              {formatFechaLarga(clase.fecha, locale)}
+            </span>
+          )}
+        </button>
+      )}
+      {fotoAbierta && (
+        <PhotoGallery photos={clase.fotos} fullPhotos={clase.fotosFull} alt={clase.name} abiertaEn={0} onClose={() => setFotoAbierta(false)} soloLightbox />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-heading text-base font-semibold text-move-green">{clase.name}</p>
@@ -194,6 +214,20 @@ function ClaseCard({
             <p className="mt-1 font-body text-sm text-move-green/70">{clase.descripcion}</p>
           )}
           {!clase.proximamente && <CuposAviso cuposDisponibles={clase.cuposDisponibles} t={t} />}
+          {mostrarFotos && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {!clase.linkExterno && (
+                <span className="rounded-full bg-move-lime px-3 py-1 font-heading text-xs font-bold text-move-green">
+                  {t.incluidaConTuPlan}
+                </span>
+              )}
+              {!clase.proximamente && !clase.linkExterno && clase.cuposDisponibles > 2 && (
+                <span className="rounded-full bg-move-green/5 px-3 py-1 font-heading text-xs font-semibold text-move-green">
+                  {t.quedanCupos(clase.cuposDisponibles)}
+                </span>
+              )}
+            </div>
+          )}
         </div>
         {/* "Próximamente": se anuncia sin precio todavía (ver proximamente en classes.ts). */}
         {!clase.linkExterno && !clase.proximamente && (
@@ -206,9 +240,9 @@ function ClaseCard({
         )}
       </div>
 
-      {mostrarFotos && clase.fotos.length > 0 && (
+      {mostrarFotos && clase.fotos.length > 1 && (
         <div className="mt-4">
-          <PhotoGallery photos={clase.fotos} fullPhotos={clase.fotosFull} alt={clase.name} />
+          <PhotoGallery photos={clase.fotos.slice(1)} fullPhotos={clase.fotosFull.slice(1)} alt={clase.name} />
         </div>
       )}
 
@@ -246,12 +280,7 @@ function ClaseCard({
               />
             </Show>
             <Show when="signed-out">
-              <Link
-                href="/iniciar-sesion"
-                className="font-heading text-sm font-semibold text-move-coral hover:underline"
-              >
-                {t.iniciaSesionListaEspera}
-              </Link>
+              <AvisameSinCuenta gimnasioId={gimnasioId} claseId={clase.id} t={t} />
             </Show>
           </>
         ) : !reservasAbiertas ? (
@@ -271,12 +300,7 @@ function ClaseCard({
               />
             </Show>
             <Show when="signed-out">
-              <Link
-                href="/iniciar-sesion"
-                className="font-heading text-sm font-semibold text-move-coral hover:underline"
-              >
-                {t.iniciaSesionListaEspera}
-              </Link>
+              <AvisameSinCuenta gimnasioId={gimnasioId} claseId={clase.id} t={t} />
             </Show>
           </>
         ) : isBookingClosed(clase.fecha, bookingCutoffMinutes) ? (
@@ -325,6 +349,14 @@ function ClaseCard({
                     {t.completarPerfil}
                   </Link>
                 )}
+                {bookState && !bookState.ok && bookState.code === "sin_creditos" && (
+                  <Link
+                    href={`/planes?volver=${encodeURIComponent(`/gimnasios/${gimnasioId}?clase=${clase.id}`)}`}
+                    className="w-full rounded-full bg-move-coral px-5 py-2.5 text-center font-heading text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  >
+                    {t.comprarParaReservar}
+                  </Link>
+                )}
                 {bookState && !bookState.ok && bookState.code === "experiencia_requiere_plan" && (
                   <Link
                     href="/mi-suscripcion"
@@ -349,17 +381,73 @@ function ClaseCard({
               )}
             </Show>
             <Show when="signed-out">
-              <Link
-                href="/iniciar-sesion"
-                className="font-heading text-sm font-semibold text-move-coral hover:underline"
-              >
-                {t.iniciaSesionReservar}
-              </Link>
+              <ComprarParaReservar gimnasioId={gimnasioId} claseId={clase.id} t={t} />
             </Show>
           </>
         )}
       </div>
     </li>
+  );
+}
+
+/** "Avísame" para quien no tiene cuenta (experiencias que todavía no abren
+ * o clases llenas): crea la cuenta y vuelve a esta misma clase, donde ya
+ * puede tocar "Avísame". */
+function AvisameSinCuenta({ gimnasioId, claseId, t }: { gimnasioId: string; claseId: string; t: Dictionary["gimnasio"] }) {
+  const aqui = `/gimnasios/${gimnasioId}?clase=${claseId}`;
+  return (
+    <div className="space-y-2">
+      <Link
+        href={`/crear-cuenta?redirect_url=${encodeURIComponent(aqui)}`}
+        className="flex w-full flex-col items-center rounded-2xl bg-move-green px-5 py-3 text-center text-white transition-opacity hover:opacity-90 sm:w-auto sm:items-start sm:text-left"
+      >
+        <span className="font-heading text-sm font-bold">{t.avisameCta}</span>
+        <span className="font-body text-xs text-white/80">{t.avisameCtaDetalle}</span>
+      </Link>
+      <p className="font-body text-xs text-move-green/60">
+        {t.yaTienesCuenta}{" "}
+        <Link href={`/iniciar-sesion?redirect_url=${encodeURIComponent(aqui)}`} className="font-semibold text-move-coral hover:underline">
+          {t.iniciaSesion}
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/** Para quien entra sin cuenta: en vez de un "Inicia sesión" que no le dice
+ * qué hacer, "Comprar" lleva a /planes (prueba, planes y créditos sueltos).
+ * Si escoge la prueba, al terminar vuelve a esta misma clase — ver `volver`
+ * en /prueba. Quien ya tiene cuenta entra por el enlace de abajo y también
+ * vuelve aquí. */
+function ComprarParaReservar({
+  gimnasioId,
+  claseId,
+  t,
+}: {
+  gimnasioId: string;
+  claseId: string;
+  t: Dictionary["gimnasio"];
+}) {
+  const aqui = `/gimnasios/${gimnasioId}?clase=${claseId}`;
+  return (
+    <div className="space-y-2">
+      <Link
+        href={`/planes?volver=${encodeURIComponent(aqui)}`}
+        className="flex w-full flex-col items-center rounded-2xl bg-move-coral px-5 py-3 text-center text-white transition-opacity hover:opacity-90 sm:w-auto sm:items-start sm:text-left"
+      >
+        <span className="font-heading text-sm font-bold">{t.comprarParaReservar}</span>
+        <span className="font-body text-xs text-white/85">{t.comprarParaReservarDetalle}</span>
+      </Link>
+      <p className="font-body text-xs text-move-green/60">
+        {t.yaTienesCuenta}{" "}
+        <Link
+          href={`/iniciar-sesion?redirect_url=${encodeURIComponent(aqui)}`}
+          className="font-semibold text-move-coral hover:underline"
+        >
+          {t.iniciaSesion}
+        </Link>
+      </p>
+    </div>
   );
 }
 

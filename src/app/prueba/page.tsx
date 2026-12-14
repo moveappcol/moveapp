@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { TRIAL_PLAN, TRIAL_DURATION_DAYS, formatCOP } from "@/lib/credits-pricing";
 import { fetchAcceptanceTokens, wompiPublicKey } from "@/lib/wompi";
-import { requireCompleteProfileIfSignedIn } from "@/lib/perfil";
+import { requireCompleteProfileIfSignedIn, rutaInternaSegura } from "@/lib/perfil";
+import RegistrationTracker from "@/components/analytics/registration-tracker";
+import { Suspense } from "react";
 import { esElegibleParaPrueba } from "@/lib/pruebas";
 import { getUserCreditsByEmail } from "@/lib/users";
 import TrialCheckoutForm from "@/components/pagos/trial-checkout-form";
@@ -24,10 +26,19 @@ function calcularFechaFinEstimada(locale: "es" | "en"): string {
  * /suscribirse/[planId], pero con el chequeo de elegibilidad (correo +
  * teléfono, ver esElegibleParaPrueba) antes de mostrar el formulario: si no
  * es elegible, no se muestra la opción de compra en absoluto. */
-export default async function PruebaPage() {
+export default async function PruebaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  // `volver`: la clase desde la que llegó (botón "Reservar con la prueba"),
+  // para devolverla ahí al terminar. Pasa intacto por crear cuenta y
+  // completar perfil.
+  const volver = rutaInternaSegura((await searchParams).volver);
+  const estaPagina = volver ? `/prueba?volver=${encodeURIComponent(volver)}` : "/prueba";
   const { userId } = await auth();
-  if (!userId) redirect("/iniciar-sesion");
-  await requireCompleteProfileIfSignedIn();
+  if (!userId) redirect(volver ? `/crear-cuenta?redirect_url=${encodeURIComponent(estaPagina)}` : "/iniciar-sesion");
+  await requireCompleteProfileIfSignedIn(estaPagina);
 
   const locale = await getLocale();
   const t = getDictionary(locale).pagos;
@@ -43,7 +54,7 @@ export default async function PruebaPage() {
         <h1 className="font-heading text-2xl font-bold text-move-green">{t.trial.noElegibleTitle}</h1>
         <p className="mt-2 font-body text-sm text-move-green/70">{t.trial.noElegibleMessage}</p>
         <Link
-          href="/#planes"
+          href="/planes"
           className="mt-6 inline-block rounded-full bg-move-coral px-6 py-3 font-heading text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >
           {t.trial.verPlanes}
@@ -57,6 +68,9 @@ export default async function PruebaPage() {
 
   return (
     <section className="mx-auto max-w-lg px-4 py-16 sm:px-6">
+      <Suspense fallback={null}>
+        <RegistrationTracker />
+      </Suspense>
       <h1 className="font-heading text-2xl font-bold text-move-green">{t.trial.title}</h1>
       <p className="mt-2 font-body text-sm text-move-green/70">{t.trial.subtitle(formatCOP(TRIAL_PLAN.price))}</p>
 
@@ -67,6 +81,7 @@ export default async function PruebaPage() {
           permalinkAcceptance={tokens.permalinkAcceptance}
           permalinkPersonalAuth={tokens.permalinkPersonalAuth}
           locale={locale}
+          volver={volver}
         />
       </div>
     </section>

@@ -119,7 +119,7 @@ export default async function ComoFuncionaPage() {
         <p className="font-heading text-lg font-bold">{t.ctaTitle}</p>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
-          href="/#planes"
+          href="/planes"
           className="shrink-0 rounded-full bg-move-coral px-6 py-3 font-heading text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >
           {t.ctaButton}
@@ -128,7 +128,7 @@ export default async function ComoFuncionaPage() {
 
       <p className="mt-8 font-body text-xs text-move-green/50">
         {t.dudasBefore}{" "}
-        <Link href="/#contacto" className="underline hover:text-move-coral">
+        <Link href="/contacto" className="underline hover:text-move-coral">
           {t.dudasLink}
         </Link>
         .

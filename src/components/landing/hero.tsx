@@ -120,7 +120,7 @@ export default async function Hero() {
             />
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
-              href={navidad ? "/regalar" : "/#planes"}
+              href={navidad ? "/regalar" : "/planes"}
               className={`rounded-full px-6 py-3 font-heading text-sm font-semibold transition-opacity hover:opacity-90 ${
                 oscuro
                   ? "bg-move-lime text-move-green"

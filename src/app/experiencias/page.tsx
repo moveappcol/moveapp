@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getGyms, esGimnasioDeExperiencias } from "@/lib/gyms";
+import { gymPath } from "@/lib/slug";
 
 /** "Experiencias" no es una sección propia — es el gimnasio especial que
  * UNIQUE usa para publicar sus propios eventos (ver esGimnasioDeExperiencias
@@ -10,5 +11,5 @@ export default async function ExperienciasRedirect() {
   const { gyms } = await getGyms();
   const gimnasioExperiencias = gyms.find((g) => esGimnasioDeExperiencias(g.name));
 
-  redirect(gimnasioExperiencias ? `/gimnasios/${gimnasioExperiencias.id}` : "/#gimnasios");
+  redirect(gimnasioExperiencias ? gymPath(gimnasioExperiencias) : "/gimnasios");
 }

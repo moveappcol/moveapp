@@ -38,7 +38,7 @@ export default function ChallengeCard({ estado }: { estado: EstadoChallenge }) {
             ⏳ Vence el {fechaLargaChallenge(estado.pase.fechaVence)}
           </span>
           <Link
-            href="/#gimnasios"
+            href="/gimnasios"
             className="mt-4 block rounded-full bg-move-coral px-5 py-3 font-heading text-sm font-bold text-white"
           >
             Reservar mi clase gratis

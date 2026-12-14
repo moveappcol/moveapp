@@ -51,3 +51,9 @@ h5,
 h6 {
   font-family: var(--font-heading);
 }
+
+/* Con la barra fija de "Comprar" (gimnasios, celular), el botón de WhatsApp
+   sube para no taparla. */
+@media (max-width: 767px) {
+  body:has(.barra-comprar) .whatsapp-flotante { bottom: 6.5rem; }
+}

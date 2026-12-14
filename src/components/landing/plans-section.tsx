@@ -31,11 +31,11 @@ export default async function PlansSection() {
       : null;
 
   return (
-    <section id="planes" className="bg-move-green/[0.03]">
+    <section id="planes" className="bg-move-coral">
       <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
         <div className="max-w-2xl">
-          <h2 className="font-heading text-3xl font-bold text-move-green">{t.title}</h2>
-          <p className="mt-2 font-body text-move-green/70">{t.subtitle}</p>
+          <h2 className="font-heading text-3xl font-bold text-white">{t.title}</h2>
+          <p className="mt-2 font-body text-white/85">{t.subtitle}</p>
         </div>
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -144,7 +144,7 @@ export default async function PlansSection() {
           <CreditCalculator locale={locale} />
         </div>
 
-        <p className="mt-6 font-body text-sm text-move-green/60">{t.disclaimer}</p>
+        <p className="mt-6 font-body text-sm text-white/80">{t.disclaimer}</p>
       </div>
     </section>
   );

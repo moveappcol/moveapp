@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { gymConFotosEstables } from "@/lib/fotos-estables";
 import { getGyms, filterGymsByGenero, esGimnasioDeExperiencias, GYMS_COMING_SOON } from "@/lib/gyms";
 import { getAllClasesDeTodosLosGimnasios } from "@/lib/classes";
 import { requireMobileUser } from "@/lib/mobile-auth";
@@ -38,7 +39,8 @@ export async function GET() {
 
   return NextResponse.json({
     comingSoon: false,
-    gyms: gyms.map((g) => ({ id: g.id, name: g.name, activities: g.activities })),
+    // photoUrl: la foto pequeña del gimnasio en cada tarjeta de clase.
+    gyms: gyms.map((g) => ({ id: g.id, name: g.name, activities: g.activities, photoUrl: gymConFotosEstables(g).photoUrl })),
     classes,
     reservedClaseIds,
   });

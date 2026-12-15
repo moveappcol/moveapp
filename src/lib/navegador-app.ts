@@ -18,9 +18,3 @@ export function appDelNavegador(userAgent: string | null | undefined): string | 
   return null;
 }
 
-export function plataformaMovil(userAgent: string | null | undefined): "android" | "ios" | null {
-  if (!userAgent) return null;
-  if (/android/i.test(userAgent)) return "android";
-  if (/iphone|ipad|ipod/i.test(userAgent)) return "ios";
-  return null;
-}

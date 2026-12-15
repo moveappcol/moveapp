@@ -1,6 +1,6 @@
 import { SignUp } from "@clerk/nextjs";
 import { headers } from "next/headers";
-import { appDelNavegador, plataformaMovil } from "@/lib/navegador-app";
+import { appDelNavegador } from "@/lib/navegador-app";
 import AvisoNavegadorApp, { appearanceSinGoogle } from "@/components/auth/aviso-navegador-app";
 
 export default async function CrearCuentaPage({ searchParams }: { searchParams: Promise<{ enapp?: string }> }) {
@@ -10,7 +10,7 @@ export default async function CrearCuentaPage({ searchParams }: { searchParams: 
   const app = prueba ?? appDelNavegador(ua);
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6 px-4 py-16">
-      {app && <AvisoNavegadorApp app={app} plataforma={plataformaMovil(ua)} modo="crear" />}
+      {app && <AvisoNavegadorApp app={app} modo="crear" />}
       <div className="w-full max-w-sm rounded-2xl border border-move-green/10 bg-move-green/[0.03] p-4">
         <p className="font-heading text-sm font-semibold text-move-green">
           Requisitos de la contraseña

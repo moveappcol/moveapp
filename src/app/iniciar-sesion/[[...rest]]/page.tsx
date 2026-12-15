@@ -1,6 +1,6 @@
 import { SignIn } from "@clerk/nextjs";
 import { headers } from "next/headers";
-import { appDelNavegador, plataformaMovil } from "@/lib/navegador-app";
+import { appDelNavegador } from "@/lib/navegador-app";
 import AvisoNavegadorApp, { appearanceSinGoogle } from "@/components/auth/aviso-navegador-app";
 
 export default async function IniciarSesionPage({ searchParams }: { searchParams: Promise<{ enapp?: string }> }) {
@@ -10,7 +10,7 @@ export default async function IniciarSesionPage({ searchParams }: { searchParams
   const app = prueba ?? appDelNavegador(ua);
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6 px-4 py-16">
-      {app && <AvisoNavegadorApp app={app} plataforma={plataformaMovil(ua)} modo="entrar" />}
+      {app && <AvisoNavegadorApp app={app} modo="entrar" />}
       <SignIn
         path="/iniciar-sesion"
         signUpUrl="/crear-cuenta"

@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
-import { getGyms, esGimnasioDeExperiencias } from "@/lib/gyms";
+import { getGyms, getGymsParaMostrar, esGimnasioDeExperiencias } from "@/lib/gyms";
+import { cachedSWR } from "@/lib/server-cache";
 import { getClassesForGym } from "@/lib/classes";
 import { getCalificacionRed, getComentariosRed } from "@/lib/calificaciones";
 import { TRIAL_PLAN, formatCOP } from "@/lib/credits-pricing";
@@ -111,7 +112,19 @@ export default async function HomeNueva({ locale }: { locale: Locale }) {
   const t = TXT[locale === "en" ? "en" : "es"];
   const tg = getDictionary(locale).gimnasio;
   const { userId } = await auth();
-  const [{ gyms }, red, todosComentarios] = await Promise.all([getGyms(), getCalificacionRed(), getComentariosRed(10)]);
+  // Todo lo de la portada sale de cachés que responden al instante con el
+  // último dato y refrescan por detrás: con poco tráfico, esperar a Airtable
+  // en cada visita demoraba ~3 s el inicio (y con eso las fotos).
+  const [{ gyms }, red, todosComentarios, proximasExperiencias] = await Promise.all([
+    getGymsParaMostrar(),
+    getCalificacionRed(),
+    getComentariosRed(10),
+    cachedSWR("home:clasesExperiencias", 60 * 1000, 30 * 60 * 1000, async () => {
+      const { gyms } = await getGyms();
+      const exp = gyms.find((g) => esGimnasioDeExperiencias(g.name));
+      return exp ? getClassesForGym(exp.id) : [];
+    }),
+  ]);
   // Solo comentarios de gimnasios que siguen activos (si no, no hay a dónde mandar a la gente).
   const activos = new Set(gyms.map((g) => g.id));
   const comentarios = todosComentarios.filter((c) => activos.has(c.gimnasioId)).slice(0, 3);
@@ -122,7 +135,7 @@ export default async function HomeNueva({ locale }: { locale: Locale }) {
     .slice(0, 8);
   const experiencias = gyms.find((g) => esGimnasioDeExperiencias(g.name));
   const proxima = experiencias
-    ? (await getClassesForGym(experiencias.id))
+    ? proximasExperiencias
         .filter((c) => c.fecha && !claseYaPaso(c.fecha))
         .sort((a, b) => (a.fecha as string).localeCompare(b.fecha as string))[0]
     : undefined;

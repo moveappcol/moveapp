@@ -1,5 +1,5 @@
 import { getAirtableBase } from "./airtable";
-import { cached } from "./server-cache";
+import { cachedSWR } from "./server-cache";
 
 /** Calificaciones que deja la gente después de cada clase (campos
  * "Calificación" 1–5 y "Comentario" de la tabla "Reservas"), agrupadas por
@@ -13,7 +13,7 @@ export type CalificacionGimnasio = { promedio: number; cantidad: number; comenta
 const CACHE_MS = 10 * 60 * 1000;
 
 async function porGimnasio(): Promise<Map<string, CalificacionGimnasio>> {
-  return cached("calificaciones-por-gimnasio", CACHE_MS, async () => {
+  return cachedSWR("calificaciones-por-gimnasio", CACHE_MS, 24 * 60 * 60 * 1000, async () => {
     const records = await getAirtableBase()("Reservas")
       .select({ filterByFormula: "{Calificación}", fields: ["Calificación", "Comentario", "Gimnasios"] })
       .all();

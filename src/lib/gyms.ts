@@ -1,7 +1,7 @@
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
 import { gymSlug } from "./slug";
 import { cierresDeGimnasio, type CierreGimnasio } from "./cierres";
-import { cached } from "./server-cache";
+import { cached, cachedSWR } from "./server-cache";
 
 const CACHE_TTL_MS = 10_000;
 
@@ -456,6 +456,14 @@ export async function getGyms(): Promise<{ gyms: Gym[]; usingMockData: boolean }
 
     return { gyms, usingMockData: false };
   });
+}
+
+/** getGyms para páginas que solo MUESTRAN la lista (inicio): responde al
+ * instante con el último resultado y refresca por detrás (ver cachedSWR).
+ * Nunca usarlo para validar una reserva — para eso está getGyms. */
+export async function getGymsParaMostrar(): Promise<{ gyms: Gym[]; usingMockData: boolean }> {
+  if (!isAirtableConfigured()) return getGyms();
+  return cachedSWR("gyms:list:mostrar", CACHE_TTL_MS, 30 * 60 * 1000, () => getGyms());
 }
 
 /** Un gimnasio por su dirección legible (ver gymSlug) o por su id de

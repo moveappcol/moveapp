@@ -110,6 +110,7 @@ export default async function GymPage({
   const waitlistStatus: WaitlistStatusMap = {};
   let reservedClaseIds: Set<string> = new Set();
   let paseGratisVence: string | null = null;
+  let creditosUsuario: number | null = null;
   const { userId } = await auth();
   if (userId) {
     const user = await currentUser();
@@ -117,6 +118,7 @@ export default async function GymPage({
     if (email) {
       const account = await getUserCreditsByEmail(email);
       if (!canAccessGymByGenero(gym.genero, account?.genero ?? null)) notFound();
+      creditosUsuario = account?.credits ?? 0;
       reservedClaseIds = await getActiveReservationClaseIds(email);
       if (!esGimnasioDeExperiencias(gym.name)) {
         const pase = await getPaseDisponible(email);
@@ -212,6 +214,7 @@ export default async function GymPage({
           targetClaseId={targetClaseId}
           modoPlano={esExperiencias}
           paseGratisVence={paseGratisVence}
+          creditosUsuario={creditosUsuario}
           cierres={gym.cierres}
         />
       </div>

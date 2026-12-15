@@ -129,6 +129,7 @@ function ClaseCard({
   fechaCompleta,
   paseGratisVence,
   mostrarFotos,
+  creditosUsuario,
 }: {
   clase: Clase;
   gimnasioId: string;
@@ -154,6 +155,10 @@ function ClaseCard({
   /** true solo en el gimnasio de Experiencias: ahí cada evento muestra sus
    * propias fotos (campo "Fotos" de la clase en Airtable). */
   mostrarFotos?: boolean;
+  /** Créditos de quien tiene la sesión abierta (null si no se sabe). Si no
+   * le alcanzan, ve "Comprar" de una vez en vez de reservar y recibir el
+   * error. */
+  creditosUsuario?: number | null;
 }) {
   /* useActionState vive aquí (no en un hijo) a propósito: bookClass() hace
    * revalidatePath, y ese revalidate llega en la MISMA transición en la que
@@ -308,6 +313,15 @@ function ClaseCard({
         ) : (
           <>
             <Show when="signed-in">
+              {creditosUsuario != null && !paseGratisVence && creditosUsuario < precioEfectivo(clase) ? (
+                <ComprarSinCreditos
+                  gimnasioId={gimnasioId}
+                  claseId={clase.id}
+                  tienes={creditosUsuario}
+                  cuesta={precioEfectivo(clase)}
+                  t={t}
+                />
+              ) : (
               <form ref={formRef} action={bookFormAction} className="flex flex-wrap items-center gap-3">
                 <label className="block w-full">
                   <span className="font-body text-xs text-move-green/60">{t.molestiasLabel}</span>
@@ -366,6 +380,7 @@ function ClaseCard({
                   </Link>
                 )}
               </form>
+              )}
               {showConfirmBeforeBook && (
                 <ConfirmBeforeBookModal
                   claseName={clase.name}
@@ -451,6 +466,37 @@ function ComprarParaReservar({
   );
 }
 
+/** Para quien tiene cuenta pero no le alcanzan los créditos (sin plan o
+ * con el saldo bajo): le decimos cuánto cuesta y cuánto tiene, y "Comprar"
+ * lo lleva a /planes y de vuelta a esta clase. */
+function ComprarSinCreditos({
+  gimnasioId,
+  claseId,
+  tienes,
+  cuesta,
+  t,
+}: {
+  gimnasioId: string;
+  claseId: string;
+  tienes: number;
+  cuesta: number;
+  t: Dictionary["gimnasio"];
+}) {
+  const aqui = `/gimnasios/${gimnasioId}?clase=${claseId}`;
+  return (
+    <div className="space-y-2">
+      <p className="font-body text-sm text-move-green/70">{t.teFaltanCreditos(tienes, cuesta)}</p>
+      <Link
+        href={`/planes?volver=${encodeURIComponent(aqui)}`}
+        className="flex w-full flex-col items-center rounded-2xl bg-move-coral px-5 py-3 text-center text-white transition-opacity hover:opacity-90 sm:w-auto sm:items-start sm:text-left"
+      >
+        <span className="font-heading text-sm font-bold">{t.comprarParaReservar}</span>
+        <span className="font-body text-xs text-white/85">{t.comprarParaReservarDetalle}</span>
+      </Link>
+    </div>
+  );
+}
+
 /** Letrero de "estamos de vacaciones" para los días en que el gimnasio
  * cierra (ver cierres.ts). */
 function LetreroVacaciones({
@@ -493,6 +539,7 @@ export default function ClassList({
   targetClaseId,
   modoPlano,
   paseGratisVence,
+  creditosUsuario = null,
   cierres = [],
 }: {
   gimnasioId: string;
@@ -521,6 +568,8 @@ export default function ClassList({
   /** Fecha (texto) de vencimiento del pase de clase gratis vigente, si
    * tiene — ver ClaseCard. */
   paseGratisVence?: string | null;
+  /** Créditos de quien tiene la sesión abierta — ver ClaseCard. */
+  creditosUsuario?: number | null;
 }) {
   // No se recibe `t` como prop porque este componente es la primera
   // frontera cliente — algunas claves de dict.gimnasio son funciones
@@ -584,6 +633,7 @@ export default function ClassList({
             fechaCompleta
             paseGratisVence={paseGratisVence}
             mostrarFotos
+            creditosUsuario={creditosUsuario}
           />
         ))}
       </ul>
@@ -648,6 +698,7 @@ export default function ClassList({
                 reservasAbrenLabel={reservasAbrenLabel}
                 highlighted={clase.id === targetClaseId}
                 paseGratisVence={paseGratisVence}
+                creditosUsuario={creditosUsuario}
               />
             ))}
           </ul>

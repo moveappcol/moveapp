@@ -213,6 +213,10 @@ export const es = {
     asiSeVivieronSub: "Experiencias pasadas de la comunidad UNIQUE.",
     comprarParaReservar: "Comprar",
     comprarParaReservarDetalle: "Prueba de 1 semana, planes o créditos sueltos",
+    teFaltanCreditos: (tienes: number, cuesta: number) =>
+      tienes === 0
+        ? `Esta clase cuesta ${cuesta} créditos y no tienes créditos.`
+        : `Esta clase cuesta ${cuesta} créditos y tienes ${tienes}.`,
     yaTienesCuenta: "¿Ya tienes cuenta?",
     iniciaSesion: "Inicia sesión",
     claseLlena: "Esta clase ya está llena.",

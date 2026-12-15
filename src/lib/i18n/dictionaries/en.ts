@@ -209,6 +209,10 @@ export const en: Dictionary = {
     asiSeVivieronSub: "Past experiences of the UNIQUE community.",
     comprarParaReservar: "Buy",
     comprarParaReservarDetalle: "1-week trial, plans or single credits",
+    teFaltanCreditos: (tienes: number, cuesta: number) =>
+      tienes === 0
+        ? `This class costs ${cuesta} credits and you have no credits.`
+        : `This class costs ${cuesta} credits and you have ${tienes}.`,
     yaTienesCuenta: "Already have an account?",
     iniciaSesion: "Sign in",
     claseLlena: "This class is full.",

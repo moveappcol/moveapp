@@ -40,6 +40,9 @@ const TXT = {
     h1: "Entrena donde quieras.",
     sub: "Un plan, muchos gimnasios y experiencias en Bogotá.",
     rating: "calificación promedio de las clases",
+    chipRating: "promedio de las clases",
+    chipExperiencias: "Experiencias incluidas en tu plan",
+    eyebrow: "Gimnasios · Estudios · Experiencias · Bogotá",
     cta: `Empieza con la prueba de 1 semana · ${formatCOP(TRIAL_PLAN.price)}`,
     verGimnasios: "Ver gimnasios",
     navidad: "Esta Navidad, regala UNIQUE 🎁",
@@ -71,6 +74,9 @@ const TXT = {
     h1: "Train wherever you want.",
     sub: "One plan, many gyms and experiences in Bogotá.",
     rating: "average class rating",
+    chipRating: "average class rating",
+    chipExperiencias: "Experiences included in your plan",
+    eyebrow: "Gyms · Studios · Experiences · Bogotá",
     cta: `Start with the 1-week trial · ${formatCOP(TRIAL_PLAN.price)}`,
     verGimnasios: "See gyms",
     navidad: "This Christmas, gift UNIQUE 🎁",
@@ -129,10 +135,31 @@ export default async function HomeNueva({ locale }: { locale: Locale }) {
           computador va en un marco vertical a la derecha (es un video
           vertical: estirarlo a lo ancho lo pixelaría). Un solo <video>. */}
       <section className="relative overflow-hidden bg-move-green">
-        <div className="relative mx-auto grid max-w-6xl md:grid-cols-[1.1fr_0.9fr] md:items-center md:gap-12 md:px-6 md:py-16">
-          <div className="md:order-2 md:flex md:justify-end">
+        {/* Fondo de computador: una experiencia real, desenfocada y teñida de
+            verde, con brillos lima y coral, para que no sea un verde plano. */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 hidden md:block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/home/exp-cascada.jpg" alt="" className="h-full w-full scale-110 object-cover opacity-45 blur-2xl" />
+          <div className="absolute inset-0 bg-gradient-to-r from-move-green via-move-green/85 to-move-green/40" />
+          <div className="absolute -left-32 -top-40 h-[28rem] w-[28rem] rounded-full bg-move-lime/20 blur-3xl" />
+          <div className="absolute -bottom-48 right-[8%] h-[30rem] w-[30rem] rounded-full bg-move-coral/25 blur-3xl" />
+          {/* Círculos coral rellenos, de distintos tamaños */}
+          <div className="absolute -bottom-40 -left-24 h-80 w-80 rounded-full bg-move-coral/80" />
+          <div className="absolute right-[6%] top-[8%] h-56 w-56 rounded-full bg-move-coral/90" />
+          <div className="absolute bottom-[14%] right-[3%] h-24 w-24 rounded-full bg-move-coral/60" />
+          <div className="absolute left-[46%] top-[12%] h-10 w-10 rounded-full bg-move-coral/70" />
+          <div className="absolute bottom-[22%] left-[40%] h-5 w-5 rounded-full bg-move-coral" />
+          <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-move-lime/40 to-transparent" />
+        </div>
+        <div className="relative mx-auto grid max-w-6xl md:grid-cols-[1.1fr_0.9fr] md:items-center md:gap-12 md:px-6 md:py-20">
+          <div className="md:relative md:order-2 md:flex md:justify-center">
+            {/* Fotos de experiencias asomadas detrás del video (solo computador) */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/home/exp-yoga-parque.jpg" alt="" aria-hidden loading="lazy" className="absolute left-0 top-[14%] hidden aspect-[3/4] w-40 -rotate-[8deg] rounded-3xl object-cover shadow-2xl ring-4 ring-white/10 lg:block xl:-left-6" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/home/exp-brunch.jpg" alt="" aria-hidden loading="lazy" className="absolute bottom-[10%] right-0 hidden aspect-[3/4] w-40 rotate-[7deg] rounded-3xl object-cover shadow-2xl ring-4 ring-white/10 lg:block xl:-right-6" />
             <video
-              className="absolute inset-0 h-full w-full object-cover md:static md:aspect-[9/16] md:h-auto md:max-h-[620px] md:w-auto md:rounded-[2rem] md:shadow-2xl"
+              className="absolute inset-0 h-full w-full object-cover md:relative md:inset-auto md:aspect-[9/16] md:h-auto md:max-h-[600px] md:w-auto md:rounded-[2rem] md:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] md:ring-4 md:ring-white/15"
               src="/home/portada.mp4"
               poster="/home/portada-poster.jpg"
               autoPlay
@@ -142,13 +169,23 @@ export default async function HomeNueva({ locale }: { locale: Locale }) {
               preload="metadata"
               aria-hidden
             />
+            {promedio && (
+              <span className="absolute left-[8%] top-[6%] hidden items-center gap-1.5 rounded-full bg-white px-4 py-2 font-heading text-sm font-bold text-move-green shadow-xl md:flex lg:left-[14%]">
+                <span className="text-move-coral">★</span> {promedio}
+                <span className="font-body text-xs font-normal text-move-green/60">{t.chipRating}</span>
+              </span>
+            )}
+            <span className="absolute bottom-[5%] left-[4%] hidden items-center gap-2 rounded-2xl bg-move-lime px-4 py-2.5 font-heading text-sm font-bold text-move-green shadow-xl md:flex lg:left-[10%]">
+              🌿 {t.chipExperiencias}
+            </span>
           </div>
           <div className="absolute inset-0 bg-gradient-to-t from-move-green via-move-green/55 to-move-green/10 md:hidden" />
           <div className="relative flex min-h-[min(78svh,680px)] flex-col justify-end px-4 pb-12 pt-32 sm:px-6 md:order-1 md:min-h-0 md:p-0">
+            <p className="mb-4 hidden self-start rounded-full border border-white/20 bg-white/5 px-3 py-1 font-heading text-xs font-semibold uppercase tracking-[0.18em] text-move-lime backdrop-blur md:block">{t.eyebrow}</p>
             <h1 className="max-w-2xl font-heading text-4xl font-bold leading-tight text-white sm:text-6xl">{t.h1}</h1>
             <p className="mt-3 max-w-xl font-body text-lg text-white/90">{t.sub}</p>
             {promedio && (
-              <p className="mt-3 font-heading text-sm font-semibold text-white">
+              <p className="mt-3 font-heading text-sm font-semibold text-white md:hidden">
                 <span className="text-move-lime">★</span> {promedio} <span className="font-body font-normal text-white/75">· {t.rating}</span>
               </p>
             )}

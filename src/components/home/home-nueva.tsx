@@ -29,10 +29,10 @@ function ordenPortada(nombre: string): number {
 
 const FOTOS_EXPERIENCIAS = [
   { src: "/home/exp-cascada.jpg", alt: "Comunidad UNIQUE frente a una cascada" },
+  { src: "/home/exp-funcional.jpg", alt: "Clase de funcional de la comunidad UNIQUE en una terraza" },
   { src: "/home/exp-yoga-parque.jpg", alt: "Yoga al aire libre con la comunidad UNIQUE" },
+  { src: "/home/exp-terraza.jpg", alt: "Comunidad UNIQUE compartiendo después de entrenar" },
   { src: "/home/exp-brunch.jpg", alt: "Brunch UNIQUE" },
-  { src: "/home/exp-yoga-unique.jpg", alt: "Clase de yoga UNIQUE en el parque" },
-  { src: "/home/exp-picnic.jpg", alt: "Picnic después de clase" },
 ];
 
 const TXT = {

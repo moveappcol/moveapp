@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { getGyms, esGimnasioDeExperiencias } from "@/lib/gyms";
@@ -232,8 +233,26 @@ export default async function HomeNueva({ locale }: { locale: Locale }) {
           <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
             {conFoto.map((g) => (
               <Link key={g.id} href={gymPath(g)} className="relative w-[72%] shrink-0 snap-start overflow-hidden rounded-3xl sm:w-[30%]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={g.photoUrl as string} alt={g.name.trim()} loading="lazy" className="aspect-[4/5] w-full object-cover" />
+                {g.fotos?.principal ? (
+                  // Foto en alta resolución por la ruta fija del servidor, y
+                  // Next la entrega del tamaño justo para cada pantalla (la
+                  // miniatura de Airtable, ~512px, se veía borrosa en celular).
+                  <span className="relative block aspect-[4/5] w-full">
+                    <Image
+                      src={`/api/fotos/gimnasio/${g.id}/${g.fotos.principal.id}/full`}
+                      alt={g.name.trim()}
+                      fill
+                      // Las fotos son horizontales y la tarjeta vertical (4:5):
+                      // para que el alto salga nítido, el ancho pedido es ~1,9
+                      // veces el de la tarjeta.
+                      sizes="(min-width: 640px) 700px, 140vw"
+                      className="object-cover"
+                    />
+                  </span>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={g.photoUrl as string} alt={g.name.trim()} loading="lazy" className="aspect-[4/5] w-full object-cover" />
+                )}
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4">
                   <span className="block font-heading text-sm font-bold text-white">{g.name.trim()}</span>
                   <span className="block font-body text-xs text-white/80">{g.activities.map((a) => a.trim()).join(" · ")}</span>

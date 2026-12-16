@@ -1,5 +1,5 @@
 import { getPaseDisponible, marcarPaseUsado, devolverPaseDeReserva } from "./challenge";
-import { cierreEnFecha } from "./cierres";
+import { claseEnCierre } from "./cierres";
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
 import { getUserCreditsByEmail, deductCredits, addCredits } from "./users";
 import { getClaseById, getClaseByIdBasic, precioEfectivo, invalidateClasesCupos, getAllClasesDeTodosLosGimnasios, claseAbiertaEnFecha } from "./classes";
@@ -457,8 +457,8 @@ export async function createReservation(params: ReservationParams): Promise<Book
 
   // Gimnasio de vacaciones (ver cierres.ts): aunque alguien tenga el link
   // de una clase de esas fechas, no se puede reservar.
-  if (gym && cierreEnFecha(gym.cierres ?? [], toBogotaDateString(fechaISO))) {
-    return { ok: false, error: "El gimnasio está de vacaciones en esa fecha. ¡Felices fiestas!" };
+  if (gym && claseEnCierre(gym.id, fechaISO)) {
+    return { ok: false, error: "El gimnasio está cerrado a esa hora por temporada de fiestas. ¡Felices fiestas!" };
   }
 
   if (await cuentaBloqueada(userEmail).catch(() => false)) {

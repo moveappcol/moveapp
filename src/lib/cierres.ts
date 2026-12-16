@@ -10,7 +10,41 @@ const CIERRES: Record<string, CierreGimnasio[]> = {
   recVPaMkTEId9LW8X: [{ desde: "2026-12-20", hasta: "2027-01-05" }],
   // LUCKY GIRL PILATES — vacaciones de fin de año 2026
   recrom0vViErPkLSV: [{ desde: "2026-12-22", hasta: "2027-01-06" }],
+  // CXM: cross40 x Momba — 25 de diciembre y del 31 de dic al 4 de enero
+  recfAOY4fBpgFAzZZ: [
+    { desde: "2026-12-25", hasta: "2026-12-25" },
+    { desde: "2026-12-31", hasta: "2027-01-04" },
+  ],
 };
+
+/** Días en que el gimnasio abre solo una parte del día: desde `desdeHora`
+ * (HH:MM, hora Colombia) no hay clases. Las de antes se dan normal, así que
+ * no se muestra letrero de vacaciones — esas clases simplemente no salen. */
+export type CierreParcial = { fecha: string; desdeHora: string };
+
+const CIERRES_PARCIALES: Record<string, CierreParcial[]> = {
+  // CXM: cross40 x Momba — el 24 de diciembre solo hasta las 11 a. m.
+  recfAOY4fBpgFAzZZ: [{ fecha: "2026-12-24", desdeHora: "11:00" }],
+};
+
+const HORA_BOGOTA = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "America/Bogota",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const FECHA_BOGOTA = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" });
+
+/** true si la clase de `fechaISO` cae en un cierre de día completo o en la
+ * parte cerrada de un día con cierre parcial. Es lo que hay que usar para
+ * esconder clases y bloquear reservas. */
+export function claseEnCierre(gimnasioId: string, fechaISO: string): boolean {
+  const d = new Date(fechaISO);
+  const fecha = FECHA_BOGOTA.format(d);
+  if (cierreEnFecha(cierresDeGimnasio(gimnasioId), fecha)) return true;
+  const hora = HORA_BOGOTA.format(d);
+  return (CIERRES_PARCIALES[gimnasioId] ?? []).some((p) => p.fecha === fecha && hora >= p.desdeHora);
+}
 
 export function cierresDeGimnasio(gimnasioId: string): CierreGimnasio[] {
   return CIERRES[gimnasioId] ?? [];

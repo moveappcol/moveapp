@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cierreEnFecha, cierresDeGimnasio, diaDeRegreso } from "@/lib/cierres";
+import { cierreEnFecha, cierresDeGimnasio, diaDeRegreso, claseEnCierre } from "@/lib/cierres";
 
 describe("cierres de gimnasios por vacaciones", () => {
   const balance = cierresDeGimnasio("recVPaMkTEId9LW8X");
@@ -26,5 +26,26 @@ describe("cierres de gimnasios por vacaciones", () => {
 
   it("un gimnasio sin cierres nunca está cerrado", () => {
     expect(cierreEnFecha(cierresDeGimnasio("recOtro"), "2026-12-25")).toBeNull();
+  });
+});
+
+describe("CXM fin de año 2026", () => {
+  const cxm = "recfAOY4fBpgFAzZZ";
+  it("el 24 solo hay clases antes de las 11 a. m.", () => {
+    expect(claseEnCierre(cxm, "2026-12-24T09:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(cxm, "2026-12-24T10:30:00-05:00")).toBe(false);
+    expect(claseEnCierre(cxm, "2026-12-24T11:00:00-05:00")).toBe(true);
+    expect(claseEnCierre(cxm, "2026-12-24T18:00:00-05:00")).toBe(true);
+  });
+  it("cierra el 25 y del 31 al 4 de enero", () => {
+    expect(claseEnCierre(cxm, "2026-12-25T07:00:00-05:00")).toBe(true);
+    expect(claseEnCierre(cxm, "2026-12-26T07:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(cxm, "2026-12-30T19:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(cxm, "2026-12-31T06:00:00-05:00")).toBe(true);
+    expect(claseEnCierre(cxm, "2027-01-04T19:00:00-05:00")).toBe(true);
+    expect(claseEnCierre(cxm, "2027-01-05T06:00:00-05:00")).toBe(false);
+  });
+  it("no afecta a otros gimnasios", () => {
+    expect(claseEnCierre("recOtro", "2026-12-24T18:00:00-05:00")).toBe(false);
   });
 });

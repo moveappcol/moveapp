@@ -15,6 +15,11 @@ const CIERRES: Record<string, CierreGimnasio[]> = {
     { desde: "2026-12-25", hasta: "2026-12-25" },
     { desde: "2026-12-31", hasta: "2027-01-04" },
   ],
+  // TALLER FORZA — 25 de diciembre y del 1 al 3 de enero
+  recwU7K3oNHcDhMJg: [
+    { desde: "2026-12-25", hasta: "2026-12-25" },
+    { desde: "2027-01-01", hasta: "2027-01-03" },
+  ],
 };
 
 /** Días en que el gimnasio abre solo una parte del día: desde `desdeHora`
@@ -25,6 +30,11 @@ export type CierreParcial = { fecha: string; desdeHora: string };
 const CIERRES_PARCIALES: Record<string, CierreParcial[]> = {
   // CXM: cross40 x Momba — el 24 de diciembre solo hasta las 11 a. m.
   recfAOY4fBpgFAzZZ: [{ fecha: "2026-12-24", desdeHora: "11:00" }],
+  // TALLER FORZA — el 24 y el 31 de diciembre solo hasta las 12 m.
+  recwU7K3oNHcDhMJg: [
+    { fecha: "2026-12-24", desdeHora: "12:00" },
+    { fecha: "2026-12-31", desdeHora: "12:00" },
+  ],
 };
 
 const HORA_BOGOTA = new Intl.DateTimeFormat("en-GB", {

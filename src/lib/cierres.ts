@@ -15,6 +15,11 @@ const CIERRES: Record<string, CierreGimnasio[]> = {
     { desde: "2026-12-25", hasta: "2026-12-25" },
     { desde: "2026-12-31", hasta: "2027-01-04" },
   ],
+  // BLACKBOX — 24 y 25 de diciembre, y del 31 de dic al 1 de enero
+  recx8zqLABKDMZ4oG: [
+    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-31", hasta: "2027-01-01" },
+  ],
   // TALLER FORZA — 25 de diciembre y del 1 al 3 de enero
   recwU7K3oNHcDhMJg: [
     { desde: "2026-12-25", hasta: "2026-12-25" },

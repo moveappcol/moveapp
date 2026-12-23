@@ -73,6 +73,9 @@ export default function PremiumCheckout({ clase }: { clase: Clase }) {
         {cot && cot.esComunidad && cot.maxCreditos > 0 && (
           <div className="mt-3 rounded-2xl bg-move-lime/30 p-3">
             <p className="font-heading text-sm font-bold text-move-green">¿Cuántos créditos quieres usar?</p>
+            <p className="text-xs text-move-green/70">
+              Máximo puedes usar {cot.maxCreditos} {cot.maxCreditos === 1 ? "crédito" : "créditos"} en esta experiencia.
+            </p>
             <input
               type="range"
               min={0}
@@ -89,7 +92,7 @@ export default function PremiumCheckout({ clase }: { clase: Clase }) {
             <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center text-center text-move-green">
               <div>
                 <p className="font-heading text-xl font-extrabold tabular-nums">{creditos}</p>
-                <p className="text-[11px] text-move-green/50">créditos</p>
+                <p className="text-[11px] text-move-green/50">{creditos === 1 ? "crédito" : "créditos"}</p>
               </div>
               <span className="font-heading font-bold text-move-green/40">+</span>
               <div>
@@ -112,7 +115,7 @@ export default function PremiumCheckout({ clase }: { clase: Clase }) {
             </div>
             {creditos > 0 && (
               <div className="flex justify-between">
-                <span className="text-white/70">Pagas con {creditos} créditos</span>
+                <span className="text-white/70">Pagas con {creditos} {creditos === 1 ? "crédito" : "créditos"}</span>
                 <span className="tabular-nums">−{cop(creditos * valorCredito)}</span>
               </div>
             )}
@@ -139,7 +142,7 @@ export default function PremiumCheckout({ clase }: { clase: Clase }) {
             disabled={pending}
             className="mt-3 w-full rounded-full bg-move-coral px-5 py-3 font-heading text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            {pending ? "Abriendo el pago…" : creditos > 0 ? `Pagar ${creditos} créditos + ${cop(plata)}` : `Pagar ${cop(plata)}`}
+            {pending ? "Abriendo el pago…" : creditos > 0 ? `Pagar ${creditos} ${creditos === 1 ? "crédito" : "créditos"} + ${cop(plata)}` : `Pagar ${cop(plata)}`}
           </button>
         )}
         {cot && (

@@ -65,6 +65,24 @@ const CIERRES_PARCIALES: Record<string, CierreParcial[]> = {
   ],
 };
 
+/** Días con horario reducido: ese día solo se dan las clases que empiezan a
+ * una de estas horas (HH:MM, hora Colombia); las demás no salen y no se
+ * pueden reservar. Sirve cuando el gimnasio manda "ese día solo 9 am y 6 pm"
+ * sin tener que mover clases en Airtable. */
+export type HorarioReducido = { fecha: string; horas: string[] };
+
+const HORARIOS_REDUCIDOS: Record<string, HorarioReducido[]> = {
+  // TERRAOM — semana del 28 de dic al 3 de ene: lun a mié solo 9 am y 6 pm,
+  // sáb y dom solo 9 am (el 31 y el 1 está cerrado, ver CIERRES)
+  recxUEFr7x45si19t: [
+    { fecha: "2026-12-28", horas: ["09:00", "18:00"] },
+    { fecha: "2026-12-29", horas: ["09:00", "18:00"] },
+    { fecha: "2026-12-30", horas: ["09:00", "18:00"] },
+    { fecha: "2027-01-02", horas: ["09:00"] },
+    { fecha: "2027-01-03", horas: ["09:00"] },
+  ],
+};
+
 const HORA_BOGOTA = new Intl.DateTimeFormat("en-GB", {
   timeZone: "America/Bogota",
   hour: "2-digit",
@@ -81,6 +99,8 @@ export function claseEnCierre(gimnasioId: string, fechaISO: string): boolean {
   const fecha = FECHA_BOGOTA.format(d);
   if (cierreEnFecha(cierresDeGimnasio(gimnasioId), fecha)) return true;
   const hora = HORA_BOGOTA.format(d);
+  const reducido = (HORARIOS_REDUCIDOS[gimnasioId] ?? []).find((h) => h.fecha === fecha);
+  if (reducido && !reducido.horas.includes(hora)) return true;
   return (CIERRES_PARCIALES[gimnasioId] ?? []).some((p) => p.fecha === fecha && hora >= p.desdeHora);
 }
 

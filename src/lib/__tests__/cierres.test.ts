@@ -49,3 +49,22 @@ describe("CXM fin de año 2026", () => {
     expect(claseEnCierre("recOtro", "2026-12-24T18:00:00-05:00")).toBe(false);
   });
 });
+
+describe("TerraOm horario reducido 28 dic - 3 ene", () => {
+  const terra = "recxUEFr7x45si19t";
+  it("lun a mié solo 9 a. m. y 6 p. m.", () => {
+    expect(claseEnCierre(terra, "2026-12-28T09:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(terra, "2026-12-28T18:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(terra, "2026-12-28T19:15:00-05:00")).toBe(true);
+    expect(claseEnCierre(terra, "2026-12-30T06:30:00-05:00")).toBe(true);
+  });
+  it("sáb y dom solo 9 a. m.; 31 y 1 cerrado", () => {
+    expect(claseEnCierre(terra, "2027-01-02T09:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(terra, "2027-01-02T10:30:00-05:00")).toBe(true);
+    expect(claseEnCierre(terra, "2027-01-03T09:30:00-05:00")).toBe(true);
+    expect(claseEnCierre(terra, "2026-12-31T09:00:00-05:00")).toBe(true);
+  });
+  it("la semana siguiente vuelve a lo normal", () => {
+    expect(claseEnCierre(terra, "2027-01-04T19:15:00-05:00")).toBe(false);
+  });
+});

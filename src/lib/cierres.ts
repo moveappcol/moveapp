@@ -25,16 +25,18 @@ const CIERRES: Record<string, CierreGimnasio[]> = {
     { desde: "2026-12-25", hasta: "2026-12-25" },
     { desde: "2026-12-31", hasta: "2027-01-01" },
   ],
-  // RING CALLE 91, RING CALLE 107, TERRAOM y WORKOUT 120 — no mandaron
-  // horario de fin de año: cerrados 24-25 de dic y 31 de dic-1 de enero
+  // RING (CALLE 91 y CALLE 107) — cerrado del 24 al 28 de dic; 31 de dic y
+  // 1 de enero también cerrado
   recLASPHNiyA8PCWw: [
-    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-24", hasta: "2026-12-28" },
     { desde: "2026-12-31", hasta: "2027-01-01" },
   ],
   recZABhVnc4smvUfM: [
-    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-24", hasta: "2026-12-28" },
     { desde: "2026-12-31", hasta: "2027-01-01" },
   ],
+  // TERRAOM y WORKOUT 120 — no mandaron horario de fin de año: cerrados
+  // 24-25 de dic y 31 de dic-1 de enero
   recxUEFr7x45si19t: [
     { desde: "2026-12-24", hasta: "2026-12-25" },
     { desde: "2026-12-31", hasta: "2027-01-01" },

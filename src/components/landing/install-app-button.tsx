@@ -14,12 +14,12 @@ declare global {
   }
 }
 
-/** Ya está publicada en el App Store (co.uniqueappcol.app, ascAppId
- * 6809840851) — en iPhone este botón manda derecho ahí en vez de pasar por
- * el flujo de instalar como PWA (que seguía teniendo sentido antes de que
- * existiera la app nativa). Android todavía no tiene la app publicada, así
- * que ahí se deja el flujo de PWA tal como estaba. */
+/** La app nativa ya está en las dos tiendas: en iPhone este botón manda
+ * derecho al App Store (ascAppId 6809840851) y en Android a Google Play
+ * (com.uniqueappcol.app), en vez de pasar por el flujo de instalar como PWA.
+ * En computador se deja el flujo de PWA como estaba. */
 const APP_STORE_URL = "https://apps.apple.com/app/id6809840851";
+const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.uniqueappcol.app";
 
 /** En Android/Chrome, este evento nos da el diálogo nativo de instalación
  * -- un solo clic en "Instalar" y listo. En iPhone, Apple no expone ninguna
@@ -49,6 +49,9 @@ export default function InstallAppButton({ label, sobreVerde = false }: { label:
   });
   const [isIOS] = useState(
     () => typeof window !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent)
+  );
+  const [isAndroid] = useState(
+    () => typeof window !== "undefined" && /Android/i.test(navigator.userAgent)
   );
 
   useEffect(() => {
@@ -86,6 +89,13 @@ export default function InstallAppButton({ label, sobreVerde = false }: { label:
       // llegara el respaldo al App Store. Si ya la tiene instalada, el App
       // Store le muestra "Abrir" igual.
       window.location.href = APP_STORE_URL;
+      return;
+    }
+    if (isAndroid) {
+      // Directo a Google Play — en Android el enlace https abre la app de
+      // Play Store (también desde Samsung Internet), así que ya no hace
+      // falta el instalador de PWA ni el desvío a Chrome.
+      window.location.href = PLAY_STORE_URL;
       return;
     }
     if (deferredPrompt) {

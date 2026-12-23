@@ -5,7 +5,15 @@ import { getUserCreditsByEmail, deductCredits, addCredits } from "./users";
 import { getGymBillingInfo } from "./gyms";
 import { buildReference } from "./orders";
 import { createPendingPago, findPagoByReferencia, claimPagoAprobado, updatePagoEstado, type Pago } from "./pagos";
-import { buildIntegritySignature, wompiPublicKey, WOMPI_CHECKOUT_URL } from "./wompi";
+import {
+  buildIntegritySignature,
+  wompiPublicKey,
+  WOMPI_CHECKOUT_URL,
+  fetchFreshAcceptanceTokens,
+  createPaymentSource,
+  chargeWithPaymentSource,
+  crearTransaccionNequi,
+} from "./wompi";
 import { facturarCompra } from "./billing";
 import { sendNewReservationEmail, sendOpsAlertEmail, sendExperienciaPremiumConfirmadaEmail } from "./email";
 
@@ -94,8 +102,42 @@ export function plataAPagar(cot: CotizacionPremium, creditos: number): number {
 
 export type InicioCheckout = { ok: true; url: string; referencia: string } | { ok: false; error: string; code?: string };
 
-/** Valida todo y arma el link al Web Checkout de Wompi. No reserva ni
- * descuenta nada todavía: eso pasa cuando Wompi aprueba (procesarPagoExperiencia). */
+type PagoPreparado =
+  | { ok: true; clase: Clase; creditos: number; plata: number; itemId: string }
+  | { ok: false; error: string; code?: string };
+
+/** Todas las validaciones antes de cobrar (sirve para el pago dentro de la
+ * app y para el Web Checkout). No reserva ni descuenta nada. */
+async function prepararPagoPremium(correo: string, claseId: string, creditosPedidos: number): Promise<PagoPreparado> {
+  const clase = await getClaseById(claseId);
+  if (!clase || !esPremiumValida(clase)) return { ok: false, error: "Esta experiencia no está disponible." };
+  if (clase.proximamente) return { ok: false, error: "Todavía no abrimos cupos para esta experiencia." };
+  if (!clase.fecha || new Date(clase.fecha).getTime() <= Date.now()) {
+    return { ok: false, error: "Esta experiencia ya pasó." };
+  }
+  if (clase.cuposDisponibles <= 0) return { ok: false, error: "Ya no quedan cupos para esta experiencia.", code: "sin_cupos" };
+
+  const cuenta = await getUserCreditsByEmail(correo);
+  if (!cuenta?.cedula) {
+    return { ok: false, error: "Completa tu perfil (cédula) antes de reservar.", code: "perfil_incompleto" };
+  }
+  if (await yaTieneCupo(correo, clase.id)) {
+    return { ok: false, error: "Ya tienes un cupo en esta experiencia.", code: "ya_reservada" };
+  }
+
+  const cot = await cotizarPremium(clase, correo);
+  if (!cot) return { ok: false, error: "Esta experiencia no está disponible." };
+  const creditos = Math.floor(creditosPedidos);
+  if (!Number.isFinite(creditos) || creditos < 0 || creditos > cot.maxCreditos) {
+    return { ok: false, error: `Puedes usar entre 0 y ${cot.maxCreditos} créditos.` };
+  }
+  const plata = plataAPagar(cot, creditos);
+  if (plata <= 0) return { ok: false, error: "No pudimos calcular el valor a pagar." };
+  return { ok: true, clase, creditos, plata, itemId: `${clase.id}-c${creditos}` };
+}
+
+/** Arma el link al Web Checkout de Wompi (respaldo; la app y la web pagan
+ * dentro de UNIQUE con cobrarExperienciaPremium). */
 export async function iniciarCheckoutPremium(params: {
   correo: string;
   nombre: string;
@@ -104,44 +146,20 @@ export async function iniciarCheckoutPremium(params: {
   creditos: number;
   redirectUrl: string;
 }): Promise<InicioCheckout> {
-  const clase = await getClaseById(params.claseId);
-  if (!clase || !esPremiumValida(clase)) return { ok: false, error: "Esta experiencia no está disponible." };
-  if (clase.proximamente) return { ok: false, error: "Todavía no abrimos cupos para esta experiencia." };
-  if (!clase.fecha || new Date(clase.fecha).getTime() <= Date.now()) {
-    return { ok: false, error: "Esta experiencia ya pasó." };
-  }
-  if (clase.cuposDisponibles <= 0) return { ok: false, error: "Ya no quedan cupos para esta experiencia.", code: "sin_cupos" };
-
-  const cuenta = await getUserCreditsByEmail(params.correo);
-  if (!cuenta?.cedula) {
-    return { ok: false, error: "Completa tu perfil (cédula) antes de reservar.", code: "perfil_incompleto" };
-  }
-  if (await yaTieneCupo(params.correo, clase.id)) {
-    return { ok: false, error: "Ya tienes un cupo en esta experiencia.", code: "ya_reservada" };
-  }
-
-  const cot = await cotizarPremium(clase, params.correo);
-  if (!cot) return { ok: false, error: "Esta experiencia no está disponible." };
-  const creditos = Math.floor(params.creditos);
-  if (!Number.isFinite(creditos) || creditos < 0 || creditos > cot.maxCreditos) {
-    return { ok: false, error: `Puedes usar entre 0 y ${cot.maxCreditos} créditos.` };
-  }
-  const plata = plataAPagar(cot, creditos);
-  if (plata <= 0) return { ok: false, error: "No pudimos calcular el valor a pagar." };
-
-  const itemId = `${clase.id}-c${creditos}`;
-  const referencia = buildReference("experiencia", itemId, params.ownerRef);
+  const prep = await prepararPagoPremium(params.correo, params.claseId, params.creditos);
+  if (!prep.ok) return prep;
+  const referencia = buildReference("experiencia", prep.itemId, params.ownerRef);
   await createPendingPago({
     referencia,
     correo: params.correo,
     nombre: params.nombre,
     tipo: "experiencia",
-    item: itemId,
-    creditos,
-    valor: plata,
+    item: prep.itemId,
+    creditos: prep.creditos,
+    valor: prep.plata,
   });
 
-  const amountInCents = plata * 100;
+  const amountInCents = prep.plata * 100;
   const query = new URLSearchParams({
     "public-key": wompiPublicKey(),
     currency: "COP",
@@ -153,6 +171,89 @@ export async function iniciarCheckoutPremium(params: {
     "customer-data:full-name": params.nombre,
   });
   return { ok: true, url: `${WOMPI_CHECKOUT_URL}?${query.toString()}`, referencia };
+}
+
+export type CobroPremium =
+  | { ok: true; referencia: string }
+  | { ok: false; error: string; code?: string; pending?: boolean; referencia?: string };
+
+/** Pago dentro de la app/web (mismo formulario de tarjeta y Nequi de los
+ * planes): cobra con Wompi por API. Si se aprueba de una, confirma la
+ * reserva acá mismo; si queda pendiente (Nequi), la confirma el webhook y
+ * el cliente consulta estadoPagoExperiencia con la referencia. */
+export async function cobrarExperienciaPremium(params: {
+  correo: string;
+  nombre: string;
+  ownerRef: string;
+  claseId: string;
+  creditos: number;
+  cardToken?: string;
+  telefonoNequi?: string;
+}): Promise<CobroPremium> {
+  const prep = await prepararPagoPremium(params.correo, params.claseId, params.creditos);
+  if (!prep.ok) return prep;
+
+  const telefono = params.telefonoNequi?.replace(/\D/g, "") ?? null;
+  if (telefono !== null && telefono.length !== 10) {
+    return { ok: false, error: "Escribe el número de celular de tu cuenta Nequi (10 dígitos)." };
+  }
+  if (telefono === null && !params.cardToken) return { ok: false, error: "Falta la tarjeta." };
+
+  const referencia = buildReference("experiencia", prep.itemId, params.ownerRef);
+  const pagoId = await createPendingPago({
+    referencia,
+    correo: params.correo,
+    nombre: params.nombre,
+    tipo: "experiencia",
+    item: prep.itemId,
+    creditos: prep.creditos,
+    valor: prep.plata,
+  });
+
+  let tx: { id: string; status: string };
+  try {
+    const tokens = await fetchFreshAcceptanceTokens();
+    if (telefono !== null) {
+      tx = await crearTransaccionNequi({
+        amountInCents: prep.plata * 100,
+        customerEmail: params.correo,
+        reference: referencia,
+        telefono,
+        acceptanceToken: tokens.acceptanceToken,
+        personalAuthToken: tokens.personalAuthToken,
+      });
+    } else {
+      const fuente = await createPaymentSource({
+        cardToken: params.cardToken!,
+        customerEmail: params.correo,
+        acceptanceToken: tokens.acceptanceToken,
+        personalAuthToken: tokens.personalAuthToken,
+      });
+      tx = await chargeWithPaymentSource({
+        amountInCents: prep.plata * 100,
+        customerEmail: params.correo,
+        paymentSourceId: fuente.id,
+        reference: referencia,
+      });
+    }
+  } catch (err) {
+    await updatePagoEstado(pagoId, "Rechazado", "");
+    return { ok: false, error: err instanceof Error ? err.message : "No pudimos procesar el pago." };
+  }
+
+  if (tx.status === "PENDING") {
+    await updatePagoEstado(pagoId, "Pendiente", tx.id);
+    return { ok: false, pending: true, referencia, error: "Tu pago se está procesando." };
+  }
+  if (tx.status !== "APPROVED") {
+    await updatePagoEstado(pagoId, "Rechazado", tx.id);
+    return { ok: false, error: "El pago no se aprobó. No se cobró nada ni se usaron tus créditos." };
+  }
+  if (await claimPagoAprobado(referencia, tx.id)) {
+    const pago = await findPagoByReferencia(referencia);
+    if (pago) await confirmarReservaPremium(pago);
+  }
+  return { ok: true, referencia };
 }
 
 /** Reserva activa ("Reservado") de esta persona en esta experiencia. Se

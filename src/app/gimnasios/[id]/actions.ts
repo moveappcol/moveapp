@@ -175,3 +175,43 @@ export async function iniciarPagoPremiumAction(
   });
   return r.ok ? { ok: true, url: r.url } : r;
 }
+
+/** Llave pública y links de términos de Wompi para el formulario de pago. */
+export async function configPagoPremiumAction(): Promise<{ publicKey: string; permalinkAcceptance: string; permalinkPersonalAuth: string }> {
+  const { wompiPublicKey, fetchAcceptanceTokens } = await import("@/lib/wompi");
+  const t = await fetchAcceptanceTokens();
+  return { publicKey: wompiPublicKey(), permalinkAcceptance: t.permalinkAcceptance, permalinkPersonalAuth: t.permalinkPersonalAuth };
+}
+
+/** Paga la experiencia Premium dentro de la web (tarjeta tokenizada o Nequi). */
+export async function pagarPremiumAction(
+  claseId: string,
+  creditos: number,
+  medio: { cardToken: string } | { telefono: string }
+): Promise<import("@/lib/experiencias-premium").CobroPremium> {
+  const { cobrarExperienciaPremium } = await import("@/lib/experiencias-premium");
+  const { userId } = await auth();
+  if (!userId) return { ok: false, error: "Crea tu cuenta o inicia sesión para reservar." };
+  const user = await currentUser();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  if (!email) return { ok: false, error: "Tu cuenta no tiene un correo asociado." };
+  const nombre = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || email;
+  const r = await cobrarExperienciaPremium({
+    correo: email,
+    nombre,
+    ownerRef: userId,
+    claseId,
+    creditos,
+    cardToken: "cardToken" in medio ? medio.cardToken : undefined,
+    telefonoNequi: "telefono" in medio ? medio.telefono : undefined,
+  });
+  if (r.ok) revalidatePath(`/gimnasios`, "layout");
+  return r;
+}
+
+export async function estadoPagoPremiumAction(referencia: string): Promise<string | null> {
+  const { estadoPagoExperiencia } = await import("@/lib/experiencias-premium");
+  const user = await currentUser();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  return email ? estadoPagoExperiencia(referencia, email) : null;
+}

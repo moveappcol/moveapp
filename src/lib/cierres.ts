@@ -20,6 +20,29 @@ const CIERRES: Record<string, CierreGimnasio[]> = {
     { desde: "2026-12-24", hasta: "2026-12-25" },
     { desde: "2026-12-31", hasta: "2027-01-01" },
   ],
+  // SMASH BOX — 25 de diciembre, y del 31 de dic al 1 de enero
+  recOxVorDV8n5DQvh: [
+    { desde: "2026-12-25", hasta: "2026-12-25" },
+    { desde: "2026-12-31", hasta: "2027-01-01" },
+  ],
+  // RING CALLE 91, RING CALLE 107, TERRAOM y WORKOUT 120 — no mandaron
+  // horario de fin de año: cerrados 24-25 de dic y 31 de dic-1 de enero
+  recLASPHNiyA8PCWw: [
+    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-31", hasta: "2027-01-01" },
+  ],
+  recZABhVnc4smvUfM: [
+    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-31", hasta: "2027-01-01" },
+  ],
+  recxUEFr7x45si19t: [
+    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-31", hasta: "2027-01-01" },
+  ],
+  rec5bm4JcMUXVxX5Z: [
+    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-31", hasta: "2027-01-01" },
+  ],
   // TALLER FORZA — 25 de diciembre y del 1 al 3 de enero
   recwU7K3oNHcDhMJg: [
     { desde: "2026-12-25", hasta: "2026-12-25" },

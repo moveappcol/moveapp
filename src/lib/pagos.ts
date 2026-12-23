@@ -112,7 +112,9 @@ function mapRecordToPago(
             ? "suelto"
             : (record.get("Tipo") as string) === "Prueba"
               ? "prueba"
-              : "topup",
+              : (record.get("Tipo") as string) === "Experiencia"
+                ? "experiencia"
+                : "topup",
     item: (record.get("item") as string) ?? "",
     creditos: (record.get("Creditos") as number) ?? 0,
     estado: ((record.get("Estado") as string) ?? "Pendiente") as PagoEstado,
@@ -163,7 +165,9 @@ export async function createPendingPago(params: {
             ? "Suelto"
             : params.tipo === "prueba"
               ? "Prueba"
-              : "Adicional",
+              : params.tipo === "experiencia"
+                ? "Experiencia"
+                : "Adicional",
     item: params.item,
     Creditos: params.creditos,
     Valor: params.valor,

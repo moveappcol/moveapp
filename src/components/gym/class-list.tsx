@@ -14,6 +14,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locale";
 import WaitlistForm from "./waitlist-form";
 import PhotoGallery from "./photo-gallery";
+import PremiumCheckout from "./premium-checkout";
 
 type T = Dictionary["gimnasio"];
 
@@ -240,7 +241,7 @@ function ClaseCard({
           )}
         </div>
         {/* "Próximamente": se anuncia sin precio todavía (ver proximamente en classes.ts). */}
-        {!clase.linkExterno && !clase.proximamente && (
+        {!clase.linkExterno && !clase.proximamente && !clase.premium && (
           <span className="whitespace-nowrap rounded-full bg-move-coral/10 px-3 py-1 font-heading text-xs font-semibold text-move-coral">
             {precioEfectivo(clase) < clase.credits && (
               <span className="mr-1 text-move-green/40 line-through">{clase.credits}</span>
@@ -293,6 +294,10 @@ function ClaseCard({
               <AvisameSinCuenta gimnasioId={gimnasioId} claseId={clase.id} t={t} />
             </Show>
           </>
+        ) : clase.premium && clase.cuposDisponibles <= 0 ? (
+          <p className="font-body text-sm text-move-green/50">{t.claseLlena}</p>
+        ) : clase.premium && clase.fecha && !isBookingClosed(clase.fecha, bookingCutoffMinutes) ? (
+          <PremiumCheckout clase={clase} />
         ) : !reservasAbiertas ? (
           <p className="font-body text-sm text-move-green/50">{t.reservasAbrenEl(reservasAbrenLabel)}</p>
         ) : !clase.fecha ? (

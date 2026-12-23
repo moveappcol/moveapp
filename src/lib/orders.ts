@@ -20,7 +20,7 @@ import {
  * itemId codifica la cantidad ("suelto-<n>") y el precio se calcula acá
  * mismo, así el webhook de Wompi puede reconstruirlo solo desde la
  * referencia sin depender de ningún estado guardado aparte. */
-export type PurchaseKind = "plan" | "topup" | "regalo" | "suelto" | "prueba";
+export type PurchaseKind = "plan" | "topup" | "regalo" | "suelto" | "prueba" | "experiencia";
 
 const SUELTO_ID_PATTERN = /^suelto-(\d+)$/;
 
@@ -79,6 +79,9 @@ function findRegaloItem(itemId: string): CreditPackage | null {
 }
 
 export function findCatalogItem(kind: PurchaseKind, itemId: string): CreditPackage | null {
+  // Las experiencias Premium no están en el catálogo: su precio sale de la
+  // clase en Airtable (ver experiencias-premium.ts, que las procesa aparte).
+  if (kind === "experiencia") return null;
   if (kind === "suelto") return findSueltoItem(itemId);
   if (kind === "prueba") return itemId === TRIAL_PLAN.id ? TRIAL_PLAN : null;
   if (kind === "regalo") return findRegaloItem(itemId);
@@ -110,7 +113,8 @@ export function parseReference(reference: string | undefined | null): ParsedRefe
     kind !== "topup" &&
     kind !== "regalo" &&
     kind !== "suelto" &&
-    kind !== "prueba"
+    kind !== "prueba" &&
+    kind !== "experiencia"
   )
     return null;
   return { kind, itemId, clerkUserId };

@@ -19,6 +19,7 @@ import {
 } from "@/lib/subscriptions";
 import { facturarCompra, anularFacturaPorReversion, completarRegaloAprobado } from "@/lib/billing";
 import { sendOpsAlertEmail } from "@/lib/email";
+import { procesarPagoExperiencia } from "@/lib/experiencias-premium";
 import { procesarReferido } from "@/lib/referidos";
 import { acreditarRenovacion } from "@/lib/renovacion-creditos";
 import { creditosQuedanDePrueba } from "@/lib/creditos-prueba";
@@ -56,6 +57,14 @@ export async function POST(req: NextRequest) {
 
   const parsed = parseReference(tx.reference);
   if (!parsed) return NextResponse.json({ ok: true });
+
+  // Experiencias Premium: su precio no está en el catálogo (sale de la
+  // clase en Airtable) y al aprobarse crean una reserva en vez de dar
+  // créditos — van por su propio camino (ver experiencias-premium.ts).
+  if (parsed.kind === "experiencia") {
+    await procesarPagoExperiencia(tx);
+    return NextResponse.json({ ok: true });
+  }
 
   const item = findCatalogItem(parsed.kind, parsed.itemId);
   if (!item) return NextResponse.json({ ok: true });

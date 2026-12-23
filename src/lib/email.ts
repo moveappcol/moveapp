@@ -1183,3 +1183,44 @@ export async function sendTrialPaymentFailedEmail(params: {
     html,
   });
 }
+
+/** Confirmación de una experiencia Premium pagada (créditos + plata) — va a
+ * la persona apenas Wompi aprueba el pago (ver experiencias-premium.ts). Los
+ * detalles del día (punto de encuentro, qué llevar) se mandan después. */
+export async function sendExperienciaPremiumConfirmadaEmail(params: {
+  userEmail: string;
+  nombre: string;
+  experiencia: string;
+  fechaISO: string;
+  creditos: number;
+  plata: number;
+}): Promise<void> {
+  const fecha = new Date(params.fechaISO).toLocaleString("es-CO", {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone: "America/Bogota",
+  });
+  const pagado = [
+    params.creditos > 0 ? `${params.creditos} créditos` : null,
+    params.plata > 0 ? `$${params.plata.toLocaleString("es-CO")}` : null,
+  ]
+    .filter(Boolean)
+    .join(" + ");
+  const html = `
+    <div style="font-family: sans-serif;">
+      <p style="text-align:center;font-size:28px;font-weight:800;color:#063009;margin:0 0 24px;">UNIQUE</p>
+      <p style="font-size:18px;font-weight:800;color:#ff4f3f;margin:0 0 20px;">¡TU CUPO ESTÁ CONFIRMADO!</p>
+      <p>¡Hola, ${escapeHtml(params.nombre)}!</p>
+      <p>Ya eres parte de <strong>${escapeHtml(params.experiencia)}</strong>, el <strong>${escapeHtml(fecha)}</strong>.</p>
+      <p><strong>Pagaste:</strong> ${escapeHtml(pagado)}</p>
+      <p>Unos días antes te escribimos a este correo con todos los detalles: punto de encuentro, hora exacta y qué llevar.</p>
+      <p>Si te sale algo, puedes cancelar desde la app hasta 5 días antes y te devolvemos todo.</p>
+      <p>¡Nos vemos allá!<br>Equipo UNIQUE</p>
+    </div>
+  `;
+  await sendEmail({
+    to: [params.userEmail],
+    subject: `Cupo confirmado — ${params.experiencia}`,
+    html,
+  });
+}

@@ -2,6 +2,7 @@ import { getPaseDisponible, marcarPaseUsado, devolverPaseDeReserva } from "./cha
 import { claseEnCierre } from "./cierres";
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
 import { getUserCreditsByEmail, deductCredits, addCredits } from "./users";
+import { cancelarReservaPremium } from "./experiencias-premium";
 import { getClaseById, getClaseByIdBasic, precioEfectivo, invalidateClasesCupos, getAllClasesDeTodosLosGimnasios, claseAbiertaEnFecha } from "./classes";
 import { esFestivo } from "./festivos";
 import { cuentaBloqueada, MENSAJE_RESERVA_BLOQUEADA } from "./antifraude";
@@ -376,6 +377,8 @@ export async function validarEntradaListaEspera(params: {
   userEmail: string;
   gimnasioId: string;
   claseCredits: number;
+  /** Experiencia Premium: no tiene lista de espera (ver abajo). */
+  premium?: boolean;
 }): Promise<
   | { ok: true }
   | {
@@ -388,6 +391,12 @@ export async function validarEntradaListaEspera(params: {
     getUserCreditsByEmail(params.userEmail),
     getGymById(params.gimnasioId),
   ]);
+
+  // Premium (créditos + plata): la lista de espera promueve cobrando solo
+  // créditos, así que no aplica.
+  if (params.premium) {
+    return { ok: false, error: "Esta experiencia Premium no tiene lista de espera. Escríbenos si quieres que te avisemos si se libera un cupo." };
+  }
 
   if (!account || account.credits < params.claseCredits) {
     const tienes = account?.credits ?? 0;
@@ -459,6 +468,15 @@ export async function createReservation(params: ReservationParams): Promise<Book
   // de una clase de esas fechas, no se puede reservar.
   if (gym && claseEnCierre(gym.id, fechaISO)) {
     return { ok: false, error: "El gimnasio está cerrado a esa hora por temporada de fiestas. ¡Felices fiestas!" };
+  }
+
+  // Las experiencias Premium se pagan con créditos + plata desde su propio
+  // checkout (ver experiencias-premium.ts) — nunca solo con créditos.
+  if (gym && esGimnasioDeExperiencias(gym.name)) {
+    const claseInfo = await getClaseByIdBasic(claseId);
+    if (claseInfo?.premium) {
+      return { ok: false, error: "Esta experiencia es Premium: resérvala desde su tarjeta, con créditos + plata." };
+    }
   }
 
   if (await cuentaBloqueada(userEmail).catch(() => false)) {
@@ -709,6 +727,19 @@ export async function cancelReservation(params: {
     return { ok: false, error: "No se encontró la clase de esta reserva." };
   }
 
+  // Reserva de una experiencia Premium (pagada con créditos + plata): tiene
+  // su propia regla de cancelación (ver cancelarReservaPremium).
+  const pagoPremium = (record.get("Pago premium") as string | undefined)?.trim();
+  if (pagoPremium) {
+    const r = await cancelarReservaPremium({
+      reservationId: params.reservationId,
+      referencia: pagoPremium,
+      fechaISO: fecha,
+      userEmail: params.userEmail,
+    });
+    return r.ok ? { ok: true, refunded: true } : { ok: false, error: r.error };
+  }
+
   const account = await getUserCreditsByEmail(params.userEmail);
   if (!account) {
     return { ok: false, error: "No encontramos tu cuenta de créditos." };
@@ -902,6 +933,9 @@ export async function promoverListasDeEsperaConCupo(): Promise<{ promovidos: num
     // reservas de verdad. Confirmado en producción: pasó con una cuenta
     // real antes de agregar este chequeo.
     if (clase.proximamente) continue;
+    // Premium (créditos + plata): promover reservaría cobrando solo créditos.
+    // Quien se anotó en "Avísame" tiene que pagar por su cuenta.
+    if (clase.premium) continue;
 
     promovidos += await promoverDeListaDeEspera({
       claseId: clase.id,

@@ -98,6 +98,7 @@ export async function joinWaitlistAction(
     userEmail: email,
     gimnasioId,
     claseCredits: precioEfectivo(clase),
+    premium: clase.premium && !clase.proximamente,
   });
   if (!elegible.ok) return elegible;
 
@@ -132,4 +133,45 @@ export async function leaveWaitlistAction(
     }
   }
   return { ok: true };
+}
+
+// ---------- Experiencias Premium (créditos + plata) ----------
+
+export type CotizacionPremiumResult =
+  | { ok: true; cotizacion: import("@/lib/experiencias-premium").CotizacionPremium }
+  | { ok: false; error: string };
+
+/** Precios y créditos que puede usar quien está viendo la experiencia. */
+export async function cotizarPremiumAction(claseId: string): Promise<CotizacionPremiumResult> {
+  const { cotizarPremium } = await import("@/lib/experiencias-premium");
+  const clase = await getClaseById(claseId);
+  if (!clase) return { ok: false, error: "Esta experiencia ya no está disponible." };
+  const { userId } = await auth();
+  const email = userId ? (await currentUser())?.primaryEmailAddress?.emailAddress ?? null : null;
+  const cotizacion = await cotizarPremium(clase, email);
+  return cotizacion ? { ok: true, cotizacion } : { ok: false, error: "Esta experiencia no está disponible." };
+}
+
+/** Arma el link de pago de Wompi. El cliente redirige a ese link. */
+export async function iniciarPagoPremiumAction(
+  claseId: string,
+  creditos: number
+): Promise<{ ok: true; url: string } | { ok: false; error: string; code?: string }> {
+  const { iniciarCheckoutPremium } = await import("@/lib/experiencias-premium");
+  const { userId } = await auth();
+  if (!userId) return { ok: false, error: "Crea tu cuenta o inicia sesión para reservar." };
+  const user = await currentUser();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  if (!email) return { ok: false, error: "Tu cuenta no tiene un correo asociado." };
+  const nombre = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || email;
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.uniqueappcol.com";
+  const r = await iniciarCheckoutPremium({
+    correo: email,
+    nombre,
+    ownerRef: userId,
+    claseId,
+    creditos,
+    redirectUrl: `${site}/experiencias/resultado`,
+  });
+  return r.ok ? { ok: true, url: r.url } : r;
 }

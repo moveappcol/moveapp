@@ -24,6 +24,7 @@ vi.mock("@/lib/pruebas", () => ({ getPruebaActivaByEmail: vi.fn().mockResolvedVa
 vi.mock("@/lib/subscriptions", () => ({ getSubscriptionByEmail: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/lib/classes", () => ({
   getClaseById: vi.fn().mockResolvedValue(null),
+  getClaseByIdBasic: vi.fn().mockResolvedValue(null),
   precioEfectivo: vi.fn(),
   invalidateClasesCupos: vi.fn(),
   getAllClasesDeTodosLosGimnasios: vi.fn(),

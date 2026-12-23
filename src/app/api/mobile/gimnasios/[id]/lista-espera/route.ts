@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     userEmail: user.email,
     gimnasioId: clase.gimnasioId ?? "",
     claseCredits: precioEfectivo(clase),
+    premium: clase.premium && !clase.proximamente,
   });
   if (!elegible.ok) {
     return NextResponse.json(elegible, { status: 400 });

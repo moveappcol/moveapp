@@ -71,6 +71,11 @@ export type Clase = {
   /** Experiencia Premium (casilla "Premium" en Clases): se paga con
    * créditos + plata y la tarjeta muestra la etiqueta PREMIUM. */
   premium: boolean;
+  /** Solo Premium: precios en pesos (con plan / sin plan) y cuántos
+   * créditos se pueden usar como máximo (ver experiencias-premium.ts). */
+  precioComunidad: number | null;
+  precioPublico: number | null;
+  maxCreditosPremium: number;
   /** Fotos propias de esta clase (campo de adjuntos "Fotos" en Airtable) —
    * pensado para las Experiencias, donde cada evento tiene sus fotos; la UI
    * solo las muestra en el gimnasio de Experiencias. Versión liviana para la
@@ -236,6 +241,9 @@ function mapRecordToClase(
     descripcion: descripcion || null,
     proximamente: Boolean(record.get("Sepuedereservar")),
     premium: Boolean(record.get("Premium")),
+    precioComunidad: (record.get("Precio comunidad") as number | undefined) ?? null,
+    precioPublico: (record.get("Precio público") as number | undefined) ?? null,
+    maxCreditosPremium: (record.get("Max creditos premium") as number | undefined) ?? 0,
     fotos: fotos.map((f) => attachmentDisplayUrl(f, "large")),
     fotosFull: fotos.map((f) => attachmentDisplayUrl(f, "full")),
     linkExterno: linkExterno && /^https?:\/\//i.test(linkExterno) ? linkExterno : null,

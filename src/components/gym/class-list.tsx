@@ -200,6 +200,11 @@ function ClaseCard({
               {formatFechaLarga(clase.fecha, locale)}
             </span>
           )}
+          {clase.premium && (
+            <span className="absolute right-3 top-3 rounded-full bg-move-coral px-3 py-1 font-heading text-xs font-extrabold uppercase tracking-wider text-white">
+              Premium
+            </span>
+          )}
         </button>
       )}
       {fotoAbierta && (
@@ -221,10 +226,16 @@ function ClaseCard({
           {!clase.proximamente && <CuposAviso cuposDisponibles={clase.cuposDisponibles} t={t} />}
           {mostrarFotos && (
             <div className="mt-2 flex flex-wrap gap-2">
-              {!clase.linkExterno && (
-                <span className="rounded-full bg-move-lime px-3 py-1 font-heading text-xs font-bold text-move-green">
-                  {t.incluidaConTuPlan}
+              {clase.premium ? (
+                <span className="rounded-full bg-move-coral px-3 py-1 font-heading text-xs font-bold text-white">
+                  Premium · créditos + plata
                 </span>
+              ) : (
+                !clase.linkExterno && (
+                  <span className="rounded-full bg-move-lime px-3 py-1 font-heading text-xs font-bold text-move-green">
+                    {t.incluidaConTuPlan}
+                  </span>
+                )
               )}
               {!clase.proximamente && !clase.linkExterno && clase.cuposDisponibles > 2 && (
                 <span className="rounded-full bg-move-green/5 px-3 py-1 font-heading text-xs font-semibold text-move-green">

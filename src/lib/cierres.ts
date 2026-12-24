@@ -15,9 +15,11 @@ const CIERRES: Record<string, CierreGimnasio[]> = {
     { desde: "2026-12-25", hasta: "2026-12-25" },
     { desde: "2026-12-31", hasta: "2027-01-04" },
   ],
-  // BLACKBOX — 24 y 25 de diciembre, y del 31 de dic al 1 de enero
+  // BLACKBOX — cerrado 25 y 27 de diciembre, y del 31 de dic al 1 de enero
+  // (el 24 solo 6, 7 y 8 a. m.: ver HORARIOS_REDUCIDOS)
   recx8zqLABKDMZ4oG: [
-    { desde: "2026-12-24", hasta: "2026-12-25" },
+    { desde: "2026-12-25", hasta: "2026-12-25" },
+    { desde: "2026-12-27", hasta: "2026-12-27" },
     { desde: "2026-12-31", hasta: "2027-01-01" },
   ],
   // SMASH BOX — 25 de diciembre, y del 31 de dic al 1 de enero
@@ -74,6 +76,8 @@ const CIERRES_PARCIALES: Record<string, CierreParcial[]> = {
 export type HorarioReducido = { fecha: string; horas: string[] };
 
 const HORARIOS_REDUCIDOS: Record<string, HorarioReducido[]> = {
+  // BLACKBOX — el 24 de diciembre solo las clases de 6, 7 y 8 a. m.
+  recx8zqLABKDMZ4oG: [{ fecha: "2026-12-24", horas: ["06:00", "07:00", "08:00"] }],
   // TERRAOM — semana del 28 de dic al 3 de ene: lun a mié solo 9 am y 6 pm,
   // sáb y dom solo 9 am (el 31 y el 1 está cerrado, ver CIERRES)
   recxUEFr7x45si19t: [

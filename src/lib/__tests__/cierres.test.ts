@@ -68,3 +68,19 @@ describe("TerraOm horario reducido 28 dic - 3 ene", () => {
     expect(claseEnCierre(terra, "2027-01-04T19:15:00-05:00")).toBe(false);
   });
 });
+
+describe("Blackbox 24-27 dic", () => {
+  const bb = "recx8zqLABKDMZ4oG";
+  it("el 24 solo 6, 7 y 8 a. m.", () => {
+    expect(claseEnCierre(bb, "2026-12-24T05:00:00-05:00")).toBe(true);
+    expect(claseEnCierre(bb, "2026-12-24T06:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(bb, "2026-12-24T08:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(bb, "2026-12-24T09:00:00-05:00")).toBe(true);
+    expect(claseEnCierre(bb, "2026-12-24T17:30:00-05:00")).toBe(true);
+  });
+  it("25 y 27 cerrado, 26 abre", () => {
+    expect(claseEnCierre(bb, "2026-12-25T07:00:00-05:00")).toBe(true);
+    expect(claseEnCierre(bb, "2026-12-26T09:00:00-05:00")).toBe(false);
+    expect(claseEnCierre(bb, "2026-12-27T09:00:00-05:00")).toBe(true);
+  });
+});

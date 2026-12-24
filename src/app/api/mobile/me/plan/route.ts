@@ -30,6 +30,9 @@ export async function GET() {
     estado: subscription.estado,
     plan: plan ? { id: plan.id, name: plan.name, label: plan.label, price: plan.price } : null,
     proximoCobro: subscription.proximoCobro,
+    // Preventa de enero: el plan ya está pagado pero empieza después.
+    inicioPlan: subscription.creditosPendientes > 0 ? subscription.inicioPlan : null,
+    creditosPendientes: subscription.creditosPendientes,
     planSiguiente: planSiguiente
       ? { id: planSiguiente.id, name: planSiguiente.name, label: planSiguiente.label }
       : null,

@@ -19,6 +19,8 @@ function sub(proximoCobro: string): Subscription {
     proximoCobro,
     planSiguiente: null,
     creditosVencidos: false,
+    inicioPlan: null,
+    creditosPendientes: 0,
   };
 }
 

@@ -13,6 +13,8 @@ import {
 import { formatCOP } from "@/lib/credits-pricing";
 import CardFields from "./card-fields";
 import ApprovedModal from "./approved-modal";
+import InicioPlanPicker, { formatInicio } from "./inicio-plan-picker";
+import { preventaAbierta } from "@/lib/preventa-enero";
 import SubscribeTracker from "@/components/analytics/subscribe-tracker";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locale";
@@ -102,6 +104,9 @@ export default function SubscribeForm({
   const [coupon, setCoupon] = useState<CouponState>({ status: "idle" });
   const [codigoReferidoInput, setCodigoReferidoInput] = useState("");
   const [referido, setReferido] = useState<ReferidoState>({ status: "idle" });
+  // Preventa de enero: null = empieza hoy.
+  const [preventa] = useState(() => preventaAbierta());
+  const [inicio, setInicio] = useState<string | null>(null);
 
   async function tryApplyCoupon(code: string): Promise<CouponPreview> {
     setCoupon({ status: "loading" });
@@ -279,7 +284,8 @@ export default function SubscribeForm({
           planId,
           tokenId,
           (coupon.status === "valid-descuento" || coupon.status === "valid-extra") && couponCode ? couponCode : undefined,
-          codigoReferidoInput.trim() || undefined
+          codigoReferidoInput.trim() || undefined,
+          (preventa && inicio) || undefined
         );
         if (!result.ok) {
           if (result.pending && result.reference) {
@@ -333,7 +339,11 @@ export default function SubscribeForm({
         )}
         <ApprovedModal
           title={t.subscribe.suscripcionAprobadaTitle}
-          message={t.subscribe.suscripcionAprobadaMessage}
+          message={
+            preventa && inicio
+              ? `Tu plan empieza el ${formatInicio(inicio)}. Ese día te llegan tus créditos y tu siguiente cobro es un mes después.`
+              : t.subscribe.suscripcionAprobadaMessage
+          }
           buttonLabel={t.verMiPerfil}
           onClose={() => router.push("/mi-suscripcion")}
         />
@@ -408,6 +418,8 @@ export default function SubscribeForm({
           </p>
         )}
       </div>
+
+      {preventa && coupon.status !== "valid-gratis" && <InicioPlanPicker inicio={inicio} setInicio={setInicio} />}
 
       {coupon.status === "valid-gratis" ? (
         <div className="space-y-4 rounded-2xl border border-move-green/10 bg-white p-6">

@@ -16,6 +16,10 @@ import { TRIAL_PLAN } from "./credits-pricing";
  *      (cancelado o pago fallido) y ya se le quitaron los créditos del plan que
  *      sobraron, ver vencerCreditosDePlanesTerminados; se desmarca al renovar
  *      o al volver a suscribirse)
+ *   - InicioPlan           (fecha — preventa de enero, ver preventa-enero.ts:
+ *      el día que eligió para que empiece el plan)
+ *   - CreditosPendientes   (número — créditos ya pagados que se entregan en
+ *      InicioPlan, ver activarPlanesProgramados; 0 cuando ya se entregaron)
  */
 const SUSCRIPCIONES_TABLE = "Suscripciones";
 
@@ -30,6 +34,8 @@ export type Subscription = {
   proximoCobro: string | null;
   planSiguiente: string | null;
   creditosVencidos: boolean;
+  inicioPlan: string | null;
+  creditosPendientes: number;
 };
 
 function mapRecordToSubscription(
@@ -45,6 +51,8 @@ function mapRecordToSubscription(
     proximoCobro: (record.get("ProximoCobro") as string) ?? null,
     planSiguiente: (record.get("PlanSiguiente") as string) || null,
     creditosVencidos: Boolean(record.get("CreditosVencidos")),
+    inicioPlan: (record.get("InicioPlan") as string) || null,
+    creditosPendientes: Number(record.get("CreditosPendientes")) || 0,
   };
 }
 
@@ -85,11 +93,19 @@ export async function upsertSubscription(params: {
    * siguiente (nadie dejó tarjeta guardada para eso, y no fue lo que
    * compró) — "Cancelada" la deja fuera de getDueActiveSubscriptions. */
   estado?: SubscriptionEstado;
+  /** Preventa de enero (ver preventa-enero.ts): los créditos ya pagados no
+   * se acreditan hoy sino el día de inicio — se guardan acá junto con
+   * InicioPlan (= fechaInicio) y los entrega activarPlanesProgramados. */
+  creditosPendientes?: number;
 }): Promise<void> {
   await withLock(`suscripcion:${params.correo.toLowerCase()}`, async () => {
     const base = getAirtableBase();
     const existing = await getSubscriptionByEmail(params.correo);
     const proximoCobro = oneMonthFrom(params.fechaInicio ?? new Date().toISOString());
+    const programado =
+      params.creditosPendientes && params.fechaInicio
+        ? { InicioPlan: params.fechaInicio, CreditosPendientes: params.creditosPendientes }
+        : {};
     const fields = {
       Correo: params.correo,
       Plan: params.plan,
@@ -100,6 +116,7 @@ export async function upsertSubscription(params: {
       // Solo se escribe si estaba marcada, así esto no depende de que la
       // columna exista en Airtable.
       ...(existing?.creditosVencidos ? { CreditosVencidos: false } : {}),
+      ...programado,
     };
     if (existing) {
       await base(SUSCRIPCIONES_TABLE).update([{ id: existing.id, fields }], { typecast: true });
@@ -107,6 +124,27 @@ export async function upsertSubscription(params: {
       await base(SUSCRIPCIONES_TABLE).create([{ fields }], { typecast: true });
     }
   });
+}
+
+/** Planes de la preventa de enero cuyo día de inicio ya llegó (hora
+ * Bogotá) y a los que todavía no se les entregaron los créditos. Sin
+ * importar el Estado: si cancelaron antes de empezar, igual pagaron ese
+ * mes. */
+export async function getPlanesProgramadosParaActivar(hoy: string): Promise<Subscription[]> {
+  const base = getAirtableBase();
+  const records = await base(SUSCRIPCIONES_TABLE)
+    .select({ filterByFormula: `{CreditosPendientes} > 0` })
+    .all();
+  return records
+    .map(mapRecordToSubscription)
+    .filter((sub) => sub.creditosPendientes > 0 && sub.inicioPlan && sub.inicioPlan.slice(0, 10) <= hoy);
+}
+
+/** Marca como entregados los créditos de un plan programado. Quien llama lo
+ * hace ANTES de sumarlos, así nunca se entregan dos veces. */
+export async function marcarCreditosEntregados(subId: string): Promise<void> {
+  const base = getAirtableBase();
+  await base(SUSCRIPCIONES_TABLE).update([{ id: subId, fields: { CreditosPendientes: 0 } }]);
 }
 
 export async function cancelSubscription(email: string): Promise<void> {

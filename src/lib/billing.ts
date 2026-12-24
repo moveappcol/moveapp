@@ -213,6 +213,11 @@ export async function chargeSubscriptionPlan(params: {
    * acumulan, el saldo se reinicia (ver acreditarRenovacion). Lleva el
    * ProximoCobro que se está cobrando, para saber cuándo empezó el ciclo. */
   renovacion?: { proximoCobro: string | null };
+  /** Preventa de enero (ver preventa-enero.ts): día futuro en que empieza el
+   * plan. Se cobra hoy pero los créditos NO se suman: quien llama los deja
+   * pendientes en la suscripción (upsertSubscription con
+   * creditosPendientes) y llegan ese día. */
+  inicioProgramado?: string;
 }): Promise<ChargeResult> {
   const item = findCatalogItem("plan", params.planId);
   if (!item) return { ok: false, error: "Plan desconocido." };
@@ -239,6 +244,7 @@ export async function chargeSubscriptionPlan(params: {
     valor: precio,
     paymentSourceId: params.paymentSourceId,
     codigoReferido: params.codigoReferido,
+    inicioPlan: params.inicioProgramado,
   });
 
   let tx;
@@ -277,7 +283,7 @@ export async function chargeSubscriptionPlan(params: {
         creditosPlan: creditos,
         proximoCobro: params.renovacion.proximoCobro,
       });
-    } else {
+    } else if (!params.inicioProgramado) {
       await addCreditsByEmail(params.correo, creditos, true, params.fechaInicio);
     }
     await facturarCompra({

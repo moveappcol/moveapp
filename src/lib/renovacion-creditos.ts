@@ -1,8 +1,15 @@
 import { getAirtableBase, escapeFormulaValue } from "./airtable";
-import { getUserCreditsByEmail, setCreditsByEmail, deductCreditsByEmail } from "./users";
+import { getUserCreditsByEmail, setCreditsByEmail, deductCreditsByEmail, addCreditsByEmail } from "./users";
 import { getClaseByIdBasic, precioEfectivo } from "./classes";
 import { findCatalogItem } from "./orders";
-import { getPlanesTerminadosSinVencer, marcarCreditosVencidos } from "./subscriptions";
+import {
+  getPlanesTerminadosSinVencer,
+  marcarCreditosVencidos,
+  getPlanesProgramadosParaActivar,
+  marcarCreditosEntregados,
+} from "./subscriptions";
+import { hoyBogota } from "./preventa-enero";
+import { sendPushNotification } from "./push";
 
 /** Los créditos de un plan no se acumulan de un ciclo a otro (ver términos
  * y "Cómo funciona"): en cada renovación, los que sobraron del plan se
@@ -121,4 +128,46 @@ export async function vencerCreditosDePlanesTerminados(): Promise<{ procesados: 
     }
   }
   return { procesados, fallos };
+}
+
+/** Preventa de enero: el día de inicio que eligió la persona le llegan los
+ * créditos que pagó, con vencimiento un mes después de ese día (igual que
+ * su próximo cobro). Primero se marca la suscripción y después se suman,
+ * así nunca se entregan dos veces; si la suma falla, queda en `fallos` para
+ * que ops la entregue a mano. Corre con los crons de cada 5 minutos y con
+ * el de cobros, para que lleguen apenas empieza el día en Bogotá. */
+export async function activarPlanesProgramados(ahora: Date = new Date()): Promise<{ activados: number; fallos: string[] }> {
+  const programados = await getPlanesProgramadosParaActivar(hoyBogota(ahora));
+  let activados = 0;
+  const fallos: string[] = [];
+  for (const sub of programados) {
+    try {
+      await marcarCreditosEntregados(sub.id);
+    } catch (err) {
+      fallos.push(`${sub.correo}: no se pudo marcar (${err instanceof Error ? err.message : "error"}), no se entregó nada`);
+      continue;
+    }
+    try {
+      await addCreditsByEmail(sub.correo, sub.creditosPendientes, true, sub.inicioPlan ?? undefined);
+      activados += 1;
+    } catch (err) {
+      fallos.push(
+        `${sub.correo}: hay que sumarle ${sub.creditosPendientes} créditos a mano (${err instanceof Error ? err.message : "error"})`
+      );
+      continue;
+    }
+    // El aviso es un extra: si falla, los créditos ya quedaron.
+    try {
+      const persona = await getUserCreditsByEmail(sub.correo);
+      await sendPushNotification({
+        to: persona?.pushToken ?? null,
+        title: "Hoy empieza tu plan UNIQUE 💚",
+        body: `Ya tienes tus ${sub.creditosPendientes} créditos. ¡A reservar tu primera clase!`,
+        data: { type: "plan-activado" },
+      });
+    } catch {
+      // ver comentario arriba
+    }
+  }
+  return { activados, fallos };
 }

@@ -24,9 +24,10 @@ import {
 import { getPruebaActivaByEmail, cancelarPrueba, reactivarPrueba } from "@/lib/pruebas";
 import { sendTrialCancelledEmail } from "@/lib/email";
 import { validarCodigoReferido, type ValidacionCodigoReferido } from "@/lib/referidos";
+import { validarInicioProgramado } from "@/lib/preventa-enero";
 
 export type SubscribeResult =
-  | { ok: true; credits: number }
+  | { ok: true; credits: number; inicioProgramado?: string }
   | { ok: false; error: string; pending?: boolean; reference?: string };
 
 export type PagoEstadoResult = { estado: "Pendiente" | "Aprobado" | "Rechazado"; creditos: number } | null;
@@ -94,7 +95,9 @@ export async function subscribeToPlan(
   planId: string,
   cardToken: string,
   couponCode?: string,
-  codigoReferido?: string
+  codigoReferido?: string,
+  /** Preventa de enero: día (YYYY-MM-DD) en que quiere que empiece el plan. */
+  inicioElegido?: string
 ): Promise<SubscribeResult> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Debes iniciar sesión." };
@@ -117,6 +120,10 @@ export async function subscribeToPlan(
       error: "Ya tienes un plan activo. Para cambiarlo, usa \"Cambiar de plan\" en Mi suscripción.",
     };
   }
+
+  const inicioValidado = validarInicioProgramado(inicioElegido);
+  if (!inicioValidado.ok) return { ok: false, error: inicioValidado.error };
+  const inicioProgramado = inicioValidado.inicio;
 
   let descuento: number | undefined;
   let fechaInicio: string | undefined;
@@ -147,6 +154,9 @@ export async function subscribeToPlan(
   // lanzamiento para cualquiera que pague antes, use o no un cupón — el
   // cupón (si trae su propia fecha) manda sobre este default general.
   fechaInicio = fechaInicio ?? fechaInicioVigente(LANZAMIENTO_INICIO_DIFERIDO);
+  // Preventa de enero: el día que eligió la persona manda sobre todo lo
+  // anterior — el siguiente cobro es un mes después de ese día.
+  if (inicioProgramado) fechaInicio = inicioProgramado;
 
   const tokens = await fetchFreshAcceptanceTokens();
 
@@ -175,6 +185,7 @@ export async function subscribeToPlan(
     codigoReferido,
     compraNueva: true,
     creditosExtra,
+    inicioProgramado,
   });
 
   if (!result.ok) return result;
@@ -186,10 +197,16 @@ export async function subscribeToPlan(
   // Si el webhook de Wompi ganó la carrera y ya activó la suscripción, no
   // la toques de nuevo acá — ver el comentario de `credited` en billing.ts.
   if (result.credited) {
-    await upsertSubscription({ correo: email, plan: planId, paymentSourceId: paymentSource.id, fechaInicio });
+    await upsertSubscription({
+      correo: email,
+      plan: planId,
+      paymentSourceId: paymentSource.id,
+      fechaInicio,
+      ...(inicioProgramado ? { creditosPendientes: result.credits } : {}),
+    });
   }
   revalidatePath("/mi-suscripcion");
-  return { ok: true, credits: result.credits };
+  return { ok: true, credits: result.credits, inicioProgramado };
 }
 
 export type RedeemFreeCouponResult = { ok: true; credits: number } | { ok: false; error: string };

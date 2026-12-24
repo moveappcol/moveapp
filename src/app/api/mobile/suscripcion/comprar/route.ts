@@ -6,6 +6,7 @@ import { findCatalogItem } from "@/lib/orders";
 import { requireMobileUser, MobileAuthError, mobileAuthErrorResponse } from "@/lib/mobile-auth";
 import { cuponParaCompraDePlan, markCouponRedeemed, fechaInicioVigente, LANZAMIENTO_INICIO_DIFERIDO } from "@/lib/cupones";
 import { validarCodigoReferido } from "@/lib/referidos";
+import { validarInicioProgramado } from "@/lib/preventa-enero";
 
 export async function POST(req: Request) {
   let user;
@@ -29,6 +30,11 @@ export async function POST(req: Request) {
   if (!item) {
     return NextResponse.json({ ok: false, error: "Plan desconocido." }, { status: 400 });
   }
+
+  // Preventa de enero: día (YYYY-MM-DD) en que quiere que empiece el plan.
+  const inicioValidado = validarInicioProgramado(body?.inicio);
+  if (!inicioValidado.ok) return NextResponse.json({ ok: false, error: inicioValidado.error }, { status: 400 });
+  const inicioProgramado = inicioValidado.inicio;
 
   // Un correo, un plan a la vez — evita cobrar y acreditar créditos otra
   // vez si ya tiene un plan activo. Cambiar de plan se hace sin volver a
@@ -86,7 +92,9 @@ export async function POST(req: Request) {
   // Mientras dure el lanzamiento, el ciclo de cobro arranca el día del
   // lanzamiento para cualquiera que pague antes, use o no un cupón — el
   // cupón (si trae su propia fecha) manda sobre este default general.
-  const fechaInicio = fechaInicioCupon ?? fechaInicioVigente(LANZAMIENTO_INICIO_DIFERIDO);
+  // La preventa de enero manda: el siguiente cobro es un mes después del
+  // día que eligió.
+  const fechaInicio = inicioProgramado ?? fechaInicioCupon ?? fechaInicioVigente(LANZAMIENTO_INICIO_DIFERIDO);
 
   const result = await chargeSubscriptionPlan({
     correo: user.email,
@@ -98,6 +106,7 @@ export async function POST(req: Request) {
     fechaInicio,
     compraNueva: true,
     creditosExtra,
+    inicioProgramado,
   });
 
   if (!result.ok) {
@@ -111,8 +120,14 @@ export async function POST(req: Request) {
   // Si el webhook de Wompi ganó la carrera y ya activó la suscripción, no
   // la toques de nuevo acá — ver el comentario de `credited` en billing.ts.
   if (result.credited) {
-    await upsertSubscription({ correo: user.email, plan: planId, paymentSourceId: paymentSource.id, fechaInicio });
+    await upsertSubscription({
+      correo: user.email,
+      plan: planId,
+      paymentSourceId: paymentSource.id,
+      fechaInicio,
+      ...(inicioProgramado ? { creditosPendientes: result.credits } : {}),
+    });
   }
 
-  return NextResponse.json(result);
+  return NextResponse.json({ ...result, inicioProgramado });
 }

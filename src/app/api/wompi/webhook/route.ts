@@ -201,7 +201,9 @@ export async function POST(req: NextRequest) {
       creditosPlan: pago.creditos,
       proximoCobro: suscripcion.proximoCobro,
     });
-  } else {
+  } else if (!(pago.tipo === "plan" && pago.inicioPlan)) {
+    // Un plan de la preventa de enero no recibe créditos hoy: quedan
+    // pendientes en la suscripción (abajo) hasta su día de inicio.
     await addCreditsByEmail(pago.correo, pago.creditos, pago.tipo === "plan" || pago.tipo === "suelto");
   }
   await facturarCompra({
@@ -231,6 +233,9 @@ export async function POST(req: NextRequest) {
         correo: pago.correo,
         plan: pago.item,
         paymentSourceId: pago.paymentSourceId ?? existing?.paymentSourceId ?? 0,
+        ...(pago.inicioPlan
+          ? { fechaInicio: pago.inicioPlan.slice(0, 10), creditosPendientes: pago.creditos }
+          : {}),
       });
     }
     if (pruebaConvertida) {

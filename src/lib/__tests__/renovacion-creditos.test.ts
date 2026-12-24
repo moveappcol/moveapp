@@ -9,7 +9,9 @@ vi.mock("@/lib/users", () => ({
   getUserCreditsByEmail: vi.fn(),
   setCreditsByEmail: vi.fn(),
   deductCreditsByEmail: vi.fn(),
+  addCreditsByEmail: vi.fn(),
 }));
+vi.mock("@/lib/push", () => ({ sendPushNotification: vi.fn() }));
 vi.mock("@/lib/classes", () => ({
   getClaseByIdBasic: vi.fn(),
   precioEfectivo: (clase: { credits: number }) => clase.credits,
@@ -17,17 +19,25 @@ vi.mock("@/lib/classes", () => ({
 vi.mock("@/lib/subscriptions", () => ({
   getPlanesTerminadosSinVencer: vi.fn(),
   marcarCreditosVencidos: vi.fn(),
+  getPlanesProgramadosParaActivar: vi.fn(),
+  marcarCreditosEntregados: vi.fn(),
 }));
 
 import { getAirtableBase } from "@/lib/airtable";
-import { getUserCreditsByEmail, setCreditsByEmail, deductCreditsByEmail } from "@/lib/users";
+import { getUserCreditsByEmail, setCreditsByEmail, deductCreditsByEmail, addCreditsByEmail } from "@/lib/users";
 import { getClaseByIdBasic } from "@/lib/classes";
-import { getPlanesTerminadosSinVencer, marcarCreditosVencidos } from "@/lib/subscriptions";
+import {
+  getPlanesTerminadosSinVencer,
+  marcarCreditosVencidos,
+  getPlanesProgramadosParaActivar,
+  marcarCreditosEntregados,
+} from "@/lib/subscriptions";
 import {
   acreditarRenovacion,
   creditosQueSeConservan,
   inicioDelCiclo,
   vencerCreditosDePlanesTerminados,
+  activarPlanesProgramados,
 } from "@/lib/renovacion-creditos";
 
 function setBase(pagos: ReturnType<typeof fakeRecord>[], referidos: ReturnType<typeof fakeRecord>[] = []) {
@@ -131,5 +141,50 @@ describe("plan que termina sin renovarse — vencen los créditos del plan que s
     expect(procesados).toBe(0);
     expect(fallos).toHaveLength(1);
     expect(deductCreditsByEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("preventa de enero — entrega de créditos el día de inicio", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const programado = {
+    id: "sub1",
+    correo: "ana@test.com",
+    plan: "plan-starter",
+    paymentSourceId: 1,
+    estado: "Activa" as const,
+    proximoCobro: "2027-02-15",
+    planSiguiente: null,
+    creditosVencidos: false,
+    inicioPlan: "2027-01-15",
+    creditosPendientes: 32,
+  };
+
+  it("busca con la fecha de Bogotá: a las 7pm del 14 (00:00 UTC del 15) todavía es 14", async () => {
+    (getPlanesProgramadosParaActivar as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+    await activarPlanesProgramados(new Date("2027-01-15T00:00:00Z"));
+    expect(getPlanesProgramadosParaActivar).toHaveBeenCalledWith("2027-01-14");
+    await activarPlanesProgramados(new Date("2027-01-15T05:00:00Z"));
+    expect(getPlanesProgramadosParaActivar).toHaveBeenLastCalledWith("2027-01-15");
+  });
+
+  it("marca primero y después suma los créditos con vencimiento desde el inicio", async () => {
+    (getPlanesProgramadosParaActivar as ReturnType<typeof vi.fn>).mockResolvedValue([programado]);
+    const orden: string[] = [];
+    (marcarCreditosEntregados as ReturnType<typeof vi.fn>).mockImplementation(async () => void orden.push("marca"));
+    (addCreditsByEmail as ReturnType<typeof vi.fn>).mockImplementation(async () => void orden.push("suma"));
+    const r = await activarPlanesProgramados(new Date("2027-01-15T12:00:00Z"));
+    expect(orden).toEqual(["marca", "suma"]);
+    expect(addCreditsByEmail).toHaveBeenCalledWith("ana@test.com", 32, true, "2027-01-15");
+    expect(r).toEqual({ activados: 1, fallos: [] });
+  });
+
+  it("si no se pudo marcar, no entrega nada (nunca dos veces)", async () => {
+    (getPlanesProgramadosParaActivar as ReturnType<typeof vi.fn>).mockResolvedValue([programado]);
+    (marcarCreditosEntregados as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("Airtable caído"));
+    const r = await activarPlanesProgramados(new Date("2027-01-15T12:00:00Z"));
+    expect(addCreditsByEmail).not.toHaveBeenCalled();
+    expect(r.activados).toBe(0);
+    expect(r.fallos).toHaveLength(1);
   });
 });

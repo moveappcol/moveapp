@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDueActiveSubscriptions, markSubscriptionRenewed, markSubscriptionFailed } from "@/lib/subscriptions";
 import { chargeSubscriptionPlan } from "@/lib/billing";
-import { vencerCreditosDePlanesTerminados } from "@/lib/renovacion-creditos";
+import { vencerCreditosDePlanesTerminados, activarPlanesProgramados } from "@/lib/renovacion-creditos";
 import { sendOpsAlertEmail, sendRenovacionFallidaEmail } from "@/lib/email";
 import { CREDIT_PLANS } from "@/lib/credits-pricing";
 import { getUserCreditsByEmail } from "@/lib/users";
@@ -13,6 +13,21 @@ export async function GET(req: NextRequest) {
   const auth = req.headers.get("authorization");
   if (!secret || auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  // Preventa de enero: respaldo diario de la entrega de créditos que ya
+  // hace el cron de recordatorios cada 5 minutos.
+  // Nunca debe frenar los cobros.
+  const programados = await activarPlanesProgramados().catch((err) => ({
+    activados: 0,
+    fallos: [`No se pudo revisar la preventa: ${err instanceof Error ? err.message : "error"}`],
+  }));
+  if (programados.fallos.length > 0) {
+    await sendOpsAlertEmail({
+      ownerEmail: OWNER_EMAIL,
+      asunto: "No se pudieron entregar los créditos de planes de la preventa",
+      detalle: programados.fallos.join("\n"),
+    });
   }
 
   const due = await getDueActiveSubscriptions();
@@ -75,5 +90,12 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  return NextResponse.json({ processed: due.length, approved, failed, pending, planesVencidos: vencidos.procesados });
+  return NextResponse.json({
+    processed: due.length,
+    approved,
+    failed,
+    pending,
+    planesVencidos: vencidos.procesados,
+    planesActivados: programados.activados,
+  });
 }

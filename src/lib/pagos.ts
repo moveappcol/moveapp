@@ -90,6 +90,10 @@ export type Pago = {
    * en pagos de antes de este campo, o mientras la columna "ClaimToken"
    * todavía no exista en Airtable. */
   claimToken: string | null;
+  /** Preventa de enero (ver preventa-enero.ts): día en que empieza el plan
+   * comprado. Si el pago se aprueba tarde por webhook, los créditos no se
+   * suman ese día sino que quedan pendientes hasta esta fecha. */
+  inicioPlan: string | null;
 };
 
 function mapRecordToPago(
@@ -125,6 +129,7 @@ function mapRecordToPago(
     fbp: (record.get("Fbp") as string) || null,
     fbc: (record.get("Fbc") as string) || null,
     claimToken: (record.get("ClaimToken") as string) || null,
+    inicioPlan: (record.get("InicioPlan") as string) || null,
   };
 }
 
@@ -151,6 +156,8 @@ export async function createPendingPago(params: {
   /** Código de referido escrito al pagar (ver referidos.ts) — solo en
    * compras de plan. */
   codigoReferido?: string | null;
+  /** Ver Pago.inicioPlan. */
+  inicioPlan?: string;
 }): Promise<string> {
   const base = getAirtableBase();
   const baseFields = {
@@ -179,6 +186,7 @@ export async function createPendingPago(params: {
     ...(params.fbc ? { Fbc: params.fbc } : {}),
     ...(params.nombre ? { Nombre: params.nombre } : {}),
     ...(params.codigoReferido ? { CodigoReferido: params.codigoReferido } : {}),
+    ...(params.inicioPlan ? { InicioPlan: params.inicioPlan } : {}),
   };
 
   try {

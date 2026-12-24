@@ -15,6 +15,17 @@ import ChallengeCard from "@/components/perfil/challenge-card";
 import { getPruebaByEmail } from "@/lib/pruebas";
 import { getUserCreditsByEmail } from "@/lib/users";
 
+/** ProximoCobro e InicioPlan son fechas sin hora ("2027-01-15"): se
+ * formatean en UTC para que no se corran un día al pasarlas a Bogotá. */
+function fechaDia(fechaISO: string, locale: string): string {
+  return new Date(`${fechaISO.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale === "en" ? "en-US" : "es-CO", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export default async function MiSuscripcionPage({
   searchParams,
 }: {
@@ -110,13 +121,15 @@ export default async function MiSuscripcionPage({
             <p className="mt-1 font-body text-sm text-move-green/70">
               {plan ? t.alMes(formatCOP(plan.price)) : ""}
             </p>
+            {subscription.creditosPendientes > 0 && subscription.inicioPlan && (
+              <p className="mt-3 rounded-xl bg-move-lime/40 px-4 py-3 font-heading text-sm font-semibold text-move-green">
+                Tu plan empieza el {fechaDia(subscription.inicioPlan, locale)}. Ese día te llegan tus{" "}
+                {subscription.creditosPendientes} créditos.
+              </p>
+            )}
             {subscription.proximoCobro && (
               <p className="mt-1 font-body text-sm text-move-green/60">
-                {t.proximoCobro}{" "}
-                {new Date(subscription.proximoCobro).toLocaleDateString(
-                  locale === "en" ? "en-US" : "es-CO",
-                  { timeZone: "America/Bogota", day: "numeric", month: "long", year: "numeric" }
-                )}
+                {t.proximoCobro} {fechaDia(subscription.proximoCobro, locale)}
               </p>
             )}
             {planSiguiente && (

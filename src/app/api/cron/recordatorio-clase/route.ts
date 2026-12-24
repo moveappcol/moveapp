@@ -16,6 +16,7 @@ import {
 import { getUserCreditsByEmail } from "@/lib/users";
 import { sendPushNotification } from "@/lib/push";
 import { getGymById } from "@/lib/gyms";
+import { activarPlanesProgramados } from "@/lib/renovacion-creditos";
 
 /** Link de Maps con la ubicación del gimnasio — con coordenadas si las
  * tiene (abre directo la ruta), si no cae a una búsqueda por dirección. */
@@ -68,6 +69,23 @@ export async function GET(req: NextRequest) {
   if (!secret || auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+
+  // Preventa de enero: entrega los créditos de los planes que empiezan hoy
+  // apenas arranca el día en Bogotá (este cron corre cada 5 minutos). Nunca
+  // debe tumbar los recordatorios.
+  try {
+    const programados = await activarPlanesProgramados();
+    if (programados.fallos.length > 0) {
+      await sendOpsAlertEmail({
+        ownerEmail: OWNER_EMAIL,
+        asunto: "No se pudieron entregar los créditos de planes de la preventa",
+        detalle: programados.fallos.join("\n"),
+      });
+    }
+  } catch {
+    // ver comentario arriba; el cron de cobros lo reintenta a las 8am
+  }
+
 
   const clases = await getAllClasesConFecha();
   const todasLasReservas = await fetchAllReservasDetalle();

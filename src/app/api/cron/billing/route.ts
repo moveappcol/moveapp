@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDueActiveSubscriptions, markSubscriptionRenewed, markSubscriptionFailed } from "@/lib/subscriptions";
 import { chargeSubscriptionPlan } from "@/lib/billing";
 import { vencerCreditosDePlanesTerminados } from "@/lib/renovacion-creditos";
-import { sendOpsAlertEmail } from "@/lib/email";
+import { sendOpsAlertEmail, sendRenovacionFallidaEmail } from "@/lib/email";
+import { CREDIT_PLANS } from "@/lib/credits-pricing";
+import { getUserCreditsByEmail } from "@/lib/users";
 
 const OWNER_EMAIL = "gerencia@uniqueappcol.com";
 
@@ -43,6 +45,21 @@ export async function GET(req: NextRequest) {
     } else {
       await markSubscriptionFailed(sub.id);
       failed += 1;
+      // Correo de marca para que la persona renueve con otra tarjeta o Nequi.
+      // Nunca debe tumbar el resto del cron.
+      try {
+        const plan = CREDIT_PLANS.find((p) => p.id === planToCharge);
+        const cuenta = await getUserCreditsByEmail(sub.correo);
+        await sendRenovacionFallidaEmail({
+          correo: sub.correo,
+          nombre: cuenta?.nombre ?? null,
+          plan: plan ? `${plan.name ?? ""} — ${plan.label}`.replace(/^ — /, "") : planToCharge,
+          valor: plan?.price ?? 0,
+          planesUrl: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.uniqueappcol.com"}/planes`,
+        });
+      } catch {
+        // ver comentario arriba
+      }
     }
   }
 

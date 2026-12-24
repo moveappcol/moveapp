@@ -1156,6 +1156,102 @@ export async function sendTrialConvertedEmail(params: { correo: string; credits:
   await sendEmail({ to: [params.correo], subject: "¡Bienvenido a tu plan Starter! 🎉", html });
 }
 
+/** Plantilla de "no pudimos cobrar" con el diseño de marca (fondo verde,
+ * tarjeta blanca, botón coral) — la usan la renovación mensual y el cobro
+ * al terminar la Prueba. */
+function htmlPagoFallido(params: {
+  nombre: string | null;
+  titulo: string;
+  mensaje: string;
+  detalle: { k: string; v: string }[];
+  queSigue: string;
+  ctaLabel: string;
+  ctaUrl: string;
+}): string {
+  const fila = (k: string, v: string) => `
+    <tr>
+      <td style="padding:10px 0;border-bottom:1px solid rgba(6,48,10,0.1);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ff4f3f;white-space:nowrap;vertical-align:top;">${escapeHtml(k)}</td>
+      <td style="padding:10px 0 10px 16px;border-bottom:1px solid rgba(6,48,10,0.1);font-size:15px;font-weight:600;color:#063009;text-align:right;">${escapeHtml(v)}</td>
+    </tr>`;
+  const saludo = params.nombre ? `Hola, ${escapeHtml(params.nombre)}` : "Hola";
+  return `
+    <div style="background:#063009;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+      <table role="presentation" width="100%" style="max-width:520px;margin:0 auto;border-collapse:collapse;">
+        <tr>
+          <td style="padding:8px 24px 0;text-align:center;">
+            <p style="margin:0;font-size:30px;font-weight:900;letter-spacing:-0.5px;color:#ffffff;">UNIQUE</p>
+            <p style="margin:22px 0 0;font-size:12px;font-weight:800;letter-spacing:5px;text-transform:uppercase;color:#d4ff3f;">Tu plan</p>
+            <p style="margin:10px 0 0;font-size:26px;font-weight:800;line-height:1.25;color:#ffffff;">${saludo}, ${escapeHtml(params.titulo)}</p>
+            <p style="margin:12px 0 0;font-size:16px;line-height:1.55;color:#ffffff;opacity:0.85;">${escapeHtml(params.mensaje)}</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 24px 0;">
+            <table role="presentation" width="100%" style="border-collapse:collapse;background:#ffffff;border-radius:18px;">
+              <tr>
+                <td style="padding:14px 24px 6px;">
+                  <table role="presentation" width="100%" style="border-collapse:collapse;">
+                    ${params.detalle.map((d) => fila(d.k, d.v)).join("")}
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:12px 24px 0;">
+                  <p style="margin:0;font-size:14px;line-height:1.6;color:#063009;">${escapeHtml(params.queSigue)}</p>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:20px 24px 24px;text-align:center;">
+                  <a href="${params.ctaUrl}" style="display:inline-block;background:#ff4f3f;color:#ffffff;text-decoration:none;font-size:15px;font-weight:800;padding:14px 28px;border-radius:999px;">${escapeHtml(params.ctaLabel)}</a>
+                  <p style="margin:12px 0 0;font-size:12px;color:#063009;opacity:0.6;">Puedes pagar con otra tarjeta o con Nequi.</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 32px 0;text-align:center;">
+            <p style="margin:0;font-size:18px;font-weight:800;line-height:1.45;color:#ffffff;">Te esperamos de vuelta en la comunidad 💚</p>
+            <p style="margin:10px 0 0;font-size:13px;line-height:1.6;color:#ffffff;opacity:0.6;">¿Tienes alguna duda? Responde este correo o escríbenos por WhatsApp.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 32px 8px;text-align:center;">
+            <p style="margin:0;font-size:12px;color:#ffffff;opacity:0.35;">UNIQUE — Bogotá</p>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+/** Renovación mensual rechazada (ver api/cron/billing): la suscripción
+ * queda en "Pago fallido" y el cron ya no la vuelve a cobrar, así que la
+ * persona tiene que volver a comprar su plan. */
+export async function sendRenovacionFallidaEmail(params: {
+  correo: string;
+  nombre: string | null;
+  plan: string;
+  valor: number;
+  planesUrl: string;
+}): Promise<void> {
+  const html = htmlPagoFallido({
+    nombre: params.nombre,
+    titulo: "no pudimos renovar tu plan",
+    mensaje: "Intentamos cobrar la renovación de tu plan UNIQUE, pero tu banco no aprobó el pago. No te cobramos nada.",
+    detalle: [
+      { k: "Plan", v: params.plan },
+      { k: "Valor", v: `$${params.valor.toLocaleString("es-CO")}` },
+      { k: "Estado", v: "Pago no aprobado" },
+    ],
+    queSigue:
+      "Para seguir entrenando en todos los gimnasios, renueva tu plan con otra tarjeta o con Nequi. Toma menos de un minuto y tus créditos se activan al instante.",
+    ctaLabel: "Renovar mi plan",
+    ctaUrl: params.planesUrl,
+  });
+  await sendEmail({ to: [params.correo], subject: "No pudimos renovar tu plan UNIQUE 💚", html });
+}
+
 /** Cobro fallido al terminar la prueba — `definitivo` distingue el primer
  * intento (se reintentará en 24h) del segundo (ya no hay más intentos, la
  * cuenta se queda sin plan activo). */
@@ -1163,20 +1259,22 @@ export async function sendTrialPaymentFailedEmail(params: {
   correo: string;
   definitivo: boolean;
   actualizarTarjetaUrl: string;
+  nombre?: string | null;
 }): Promise<void> {
-  const html = `
-    <div style="font-family: sans-serif;">
-      <p style="text-align:center;font-size:28px;font-weight:800;color:#063009;margin:0 0 24px;">UNIQUE</p>
-      <p>No pudimos cobrar tu plan Starter al terminar tu Prueba UNIQUE.</p>
-      <p>${
-        params.definitivo
-          ? "Ya lo intentamos dos veces — tu cuenta se queda sin plan activo por ahora."
-          : "Vamos a intentarlo de nuevo en 24 horas."
-      }</p>
-      <p>Actualiza tu tarjeta aquí: <a href="${params.actualizarTarjetaUrl}" style="color:#ff4f3f;font-weight:700;">${params.actualizarTarjetaUrl}</a></p>
-      <p>Equipo UNIQUE</p>
-    </div>
-  `;
+  const html = htmlPagoFallido({
+    nombre: params.nombre ?? null,
+    titulo: "no pudimos activar tu plan Starter",
+    mensaje: "Tu Prueba UNIQUE terminó e intentamos cobrar tu plan Starter, pero tu banco no aprobó el pago.",
+    detalle: [
+      { k: "Plan", v: "Starter" },
+      { k: "Estado", v: params.definitivo ? "Sin plan activo" : "Lo intentamos otra vez en 24 h" },
+    ],
+    queSigue: params.definitivo
+      ? "Ya lo intentamos dos veces, así que tu cuenta se quedó sin plan activo por ahora. Si quieres seguir entrenando, actualiza tu medio de pago y activa tu plan."
+      : "Vamos a intentarlo de nuevo en 24 horas. Si quieres evitar que falle otra vez, actualiza tu medio de pago antes.",
+    ctaLabel: params.definitivo ? "Activar mi plan" : "Actualizar mi medio de pago",
+    ctaUrl: params.actualizarTarjetaUrl,
+  });
   await sendEmail({
     to: [params.correo],
     subject: params.definitivo ? "No pudimos activar tu plan Starter" : "No pudimos cobrar tu plan Starter",

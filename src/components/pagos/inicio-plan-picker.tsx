@@ -42,10 +42,19 @@ export default function InicioPlanPicker({
   return (
     <div className="rounded-2xl border border-move-green/10 bg-white p-6">
       <p className="font-heading text-sm font-semibold text-move-green">¿Cuándo quieres empezar?</p>
-      <p className="mt-1 font-body text-xs text-move-green/60">
-        Asegura hoy el precio 2026 y empieza cuando quieras en enero. Se cobra hoy y tu siguiente cobro es un mes
-        después del día que empiezas.
-      </p>
+      <ul className="mt-3 space-y-2">
+        {[
+          "Asegura hoy el precio 2026 y empieza cuando quieras en enero.",
+          "Se cobra hoy, y tu siguiente cobro es un mes después del día en que empiezas.",
+        ].map((linea) => (
+          <li key={linea} className="flex items-start gap-2 font-body text-sm text-move-green/80">
+            <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-move-lime font-heading text-[11px] font-bold text-move-green">
+              ✓
+            </span>
+            {linea}
+          </li>
+        ))}
+      </ul>
 
       <div className="mt-4 grid grid-cols-2 gap-2 rounded-full bg-move-green/5 p-1">
         <button

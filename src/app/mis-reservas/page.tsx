@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { getReservationsForUser, type Reservation } from "@/lib/reservations";
+import { getReservationsForUser, horasParaCancelar, type Reservation } from "@/lib/reservations";
 import { getClaseByIdBasic, type Clase } from "@/lib/classes";
 import { getGymById } from "@/lib/gyms";
 import { requireCompleteProfileIfSignedIn } from "@/lib/perfil";
@@ -94,6 +94,7 @@ export default async function MisReservasPage() {
                   <CancelReservationButton
                     reservationId={r.id}
                     fechaISO={r.fecha}
+                    horasLimite={horasParaCancelar(r.gym?.name)}
                     locale={locale}
                   />
                 )}

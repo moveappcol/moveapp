@@ -626,6 +626,13 @@ export default function ClassList({
     }
 
     return (
+      <>
+      {/* Experiencias: plazo de cancelación distinto al de las clases (ver
+          horasParaCancelar en lib/reservations.ts; las Premium, 5 días). */}
+      <p className="mb-4 rounded-xl bg-move-lime/30 px-4 py-3 font-body text-sm text-move-green">
+        Puedes cancelar hasta <strong>3 días antes</strong> y te devolvemos tus créditos. Los detalles de cada
+        experiencia te llegan al correo una semana antes.
+      </p>
       <ul className="grid gap-4 sm:grid-cols-2">
         {proximas.map((clase) => (
           <ClaseCard
@@ -647,6 +654,7 @@ export default function ClassList({
           />
         ))}
       </ul>
+      </>
     );
   }
 

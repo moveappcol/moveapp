@@ -328,12 +328,12 @@ export const es = {
     calificasteClase: (comentario: string) => `Calificaste esta clase: ${comentario}`,
     cancelar: {
       cancelada: (refunded: boolean): string =>
-        refunded ? "Cancelada — créditos devueltos." : "Cancelada, sin devolución (menos de 24h).",
+        refunded ? "Cancelada — créditos devueltos." : "Cancelada, sin devolución (fuera del plazo).",
       cancelando: "Cancelando…",
       cancelarReserva: "Cancelar reserva",
       cancelarTardeTitulo: "¿Seguro que quieres cancelar?",
       cancelarTardeTexto:
-        "Por ser menos de 24 horas antes de la clase, no se te devuelven los créditos.",
+        "Ya pasó el plazo para cancelar sin costo, así que no se te devuelven los créditos.",
       noCancelar: "No cancelar",
       siCancelar: "Sí, cancelar",
     },

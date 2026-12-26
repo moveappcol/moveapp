@@ -210,6 +210,18 @@ export async function marcarListaFinalEnviada(reservationIds: string[]): Promise
 }
 
 export const CANCELLATION_WINDOW_HOURS = 24;
+/** Las Experiencias de UNIQUE (caminatas, salidas) se organizan con días de
+ * anticipación — entradas, guía, café —, así que los créditos solo se
+ * devuelven si se cancela hasta 3 días antes. Las Premium tienen su propia
+ * regla (ver CANCELACION_PREMIUM_DIAS). */
+export const CANCELLATION_WINDOW_HOURS_EXPERIENCIAS = 72;
+
+/** Horas antes de la clase hasta las que cancelar devuelve los créditos. */
+export function horasParaCancelar(gimnasioNombre: string | null | undefined): number {
+  return gimnasioNombre && esGimnasioDeExperiencias(gimnasioNombre)
+    ? CANCELLATION_WINDOW_HOURS_EXPERIENCIAS
+    : CANCELLATION_WINDOW_HOURS;
+}
 const MAX_MONTHLY_RESERVATIONS_PER_GYM = 3;
 
 /** "Y-M" del mes de una fecha en hora de Bogotá (no la del proceso del
@@ -700,9 +712,10 @@ export async function getReservationsForUser(userEmail: string): Promise<Reserva
 }
 
 /**
- * Cancela una reserva. Si faltan 24h o más para la clase, se devuelven los
- * créditos ("Cancelado on time"). Si faltan menos de 24h, los créditos
- * quedan cobrados igual ("Cancelado").
+ * Cancela una reserva. Si faltan 24h o más para la clase (72h en las
+ * Experiencias, ver horasParaCancelar), se devuelven los créditos
+ * ("Cancelado on time"). Si no, los créditos quedan cobrados igual
+ * ("Cancelado").
  */
 export async function cancelReservation(params: {
   reservationId: string;
@@ -745,8 +758,11 @@ export async function cancelReservation(params: {
     return { ok: false, error: "No encontramos tu cuenta de créditos." };
   }
 
+  const gimnasioId = (record.get("Gimnasios") as string[] | undefined)?.[0];
+  const gym = gimnasioId ? await getGymBillingInfo(gimnasioId) : null;
+
   const hoursUntilClass = (new Date(fecha).getTime() - Date.now()) / (1000 * 60 * 60);
-  const onTime = hoursUntilClass >= CANCELLATION_WINDOW_HOURS;
+  const onTime = hoursUntilClass >= horasParaCancelar(gym?.name);
 
   await base("Reservas").update(
     [
@@ -767,9 +783,7 @@ export async function cancelReservation(params: {
   }
   invalidateClasesCupos();
 
-  const gimnasioId = (record.get("Gimnasios") as string[] | undefined)?.[0];
   if (gimnasioId) {
-    const gym = await getGymBillingInfo(gimnasioId);
     await promoverDeListaDeEspera({
       claseId: clase.id,
       gimnasioId,

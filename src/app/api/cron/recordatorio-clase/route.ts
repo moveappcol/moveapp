@@ -5,7 +5,8 @@ import {
   filterReservationsDetailForClase,
   markRecordatorioEnviado,
   markRecordatorioCancelacionEnviado,
-  CANCELLATION_WINDOW_HOURS,
+  horasParaCancelar,
+  CANCELLATION_WINDOW_HOURS_EXPERIENCIAS,
 } from "@/lib/reservations";
 import { formatFechaLarga as formatFechaConDia } from "@/lib/dias";
 import {
@@ -45,6 +46,10 @@ const WINDOW_END_MINUTES = 190; // 3h10 antes
 // marca por reserva que el de 3h.
 const CANCELACION_WINDOW_START_MINUTES = 27 * 60 - 10; // 26h50 antes
 const CANCELACION_WINDOW_END_MINUTES = 27 * 60 + 10; // 27h10 antes
+// Experiencias: el plazo para cancelar sin costo es de 3 días (ver
+// horasParaCancelar), así que el aviso va ~75h antes, 3h antes de que se cierre.
+const CANCELACION_EXP_WINDOW_START_MINUTES = (CANCELLATION_WINDOW_HOURS_EXPERIENCIAS + 3) * 60 - 10;
+const CANCELACION_EXP_WINDOW_END_MINUTES = (CANCELLATION_WINDOW_HOURS_EXPERIENCIAS + 3) * 60 + 10;
 
 function formatFechaLarga(iso: string): string {
   return new Date(iso).toLocaleDateString("es-CO", {
@@ -103,13 +108,19 @@ export async function GET(req: NextRequest) {
 
     const minutesUntilClass = (new Date(clase.fecha).getTime() - now) / (1000 * 60);
 
-    if (
-      minutesUntilClass >= CANCELACION_WINDOW_START_MINUTES &&
-      minutesUntilClass <= CANCELACION_WINDOW_END_MINUTES
-    ) {
+    const enVentanaClase =
+      minutesUntilClass >= CANCELACION_WINDOW_START_MINUTES && minutesUntilClass <= CANCELACION_WINDOW_END_MINUTES;
+    const enVentanaExperiencia =
+      minutesUntilClass >= CANCELACION_EXP_WINDOW_START_MINUTES &&
+      minutesUntilClass <= CANCELACION_EXP_WINDOW_END_MINUTES;
+    if (enVentanaClase || enVentanaExperiencia) {
       const gym = await getGymById(clase.gimnasioId);
+      const horasLimite = horasParaCancelar(gym?.name);
+      const esExperiencia = horasLimite === CANCELLATION_WINDOW_HOURS_EXPERIENCIAS;
+      // Cada tipo se avisa solo en su propia ventana.
+      if (esExperiencia !== enVentanaExperiencia) continue;
       const limiteCancelacion = new Date(
-        new Date(clase.fecha).getTime() - CANCELLATION_WINDOW_HOURS * 60 * 60_000
+        new Date(clase.fecha).getTime() - horasLimite * 60 * 60_000
       ).toISOString();
       const reservas = filterReservationsDetailForClase(todasLasReservas, clase.id, clase.fecha);
       const pendientes = reservas.filter(
@@ -137,13 +148,16 @@ export async function GET(req: NextRequest) {
             gimnasio: gym?.name ?? null,
             mapsUrl: gym ? buildMapsUrl(gym) : null,
             limiteCancelacion: `${formatFechaConDia(limiteCancelacion)} a las ${formatHora(limiteCancelacion)}`,
+            experiencia: esExperiencia,
           });
           const persona = await getUserCreditsByEmail(r.correo);
           await sendPushNotification({
             to: persona?.pushToken ?? null,
-            title: "¡Mañana nos vemos! 💚",
-            body: `${clase.name} mañana a las ${formatHora(clase.fecha)}. Si te salió algún imprevisto, puedes cancelar sin costo hasta 24h antes.`,
-            data: { type: "recordatorio-27h", claseId: clase.id },
+            title: esExperiencia ? "¡Se acerca tu experiencia! 💚" : "¡Mañana nos vemos! 💚",
+            body: esExperiencia
+              ? `${clase.name} es el ${formatFechaConDia(clase.fecha)}. Si no puedes ir, cancela sin costo hasta el ${formatFechaConDia(limiteCancelacion)} a las ${formatHora(limiteCancelacion)}.`
+              : `${clase.name} mañana a las ${formatHora(clase.fecha)}. Si te salió algún imprevisto, puedes cancelar sin costo hasta 24h antes.`,
+            data: { type: esExperiencia ? "recordatorio-experiencia" : "recordatorio-27h", claseId: clase.id },
           });
           sentCancelacion += 1;
         } catch (err) {

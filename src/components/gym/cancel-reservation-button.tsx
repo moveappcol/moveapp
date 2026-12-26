@@ -7,9 +7,10 @@ import type { CancelResult } from "@/lib/reservations";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/locale";
 
-// Mismo valor que CANCELLATION_WINDOW_HOURS en lib/reservations.ts — esa
-// es la fuente de verdad real (decide si se devuelven créditos); acá solo
-// se usa para decidir si mostrar la advertencia antes de cancelar.
+// Plazo por defecto (CANCELLATION_WINDOW_HOURS en lib/reservations.ts). La
+// fuente de verdad real es el servidor (decide si se devuelven créditos);
+// acá solo se usa para mostrar la advertencia antes de cancelar. Las
+// Experiencias pasan su propio plazo (horasParaCancelar).
 const CANCELLATION_WINDOW_HOURS = 24;
 
 type T = ReturnType<typeof getDictionary>["misReservas"]["cancelar"];
@@ -53,6 +54,7 @@ function ConfirmLateCancelModal({
 export default function CancelReservationButton({
   reservationId,
   fechaISO,
+  horasLimite = CANCELLATION_WINDOW_HOURS,
   locale,
 }: {
   reservationId: string;
@@ -60,6 +62,8 @@ export default function CancelReservationButton({
    * dentro de las 24h sin devolución, para mostrar la advertencia antes de
    * confirmar. Null = no se sabe la fecha, se cancela directo. */
   fechaISO: string | null;
+  /** Horas antes hasta las que se devuelven los créditos (72 en Experiencias). */
+  horasLimite?: number;
   locale: Locale;
 }) {
   // t se calcula acá (no llega como prop) porque cancelada() es una
@@ -81,7 +85,7 @@ export default function CancelReservationButton({
     const hoursUntilClass = fechaISO
       ? (new Date(fechaISO).getTime() - Date.now()) / (1000 * 60 * 60)
       : Infinity;
-    if (hoursUntilClass < CANCELLATION_WINDOW_HOURS) {
+    if (hoursUntilClass < horasLimite) {
       setShowConfirmTarde(true);
       return;
     }

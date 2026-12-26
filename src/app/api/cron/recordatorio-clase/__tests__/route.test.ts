@@ -7,6 +7,8 @@ vi.mock("@/lib/reservations", () => ({
   markRecordatorioEnviado: vi.fn(),
   markRecordatorioCancelacionEnviado: vi.fn(),
   CANCELLATION_WINDOW_HOURS: 24,
+  CANCELLATION_WINDOW_HOURS_EXPERIENCIAS: 72,
+  horasParaCancelar: (nombre?: string | null) => (nombre?.toLowerCase().includes("experiencia") ? 72 : 24),
   markCorreoDespuesClaseEnviado: vi.fn(),
 }));
 vi.mock("@/lib/email", () => ({
@@ -29,6 +31,7 @@ import {
   sendCancellationWindowReminderEmail,
   sendOpsAlertEmail,
 } from "@/lib/email";
+import { getGymById } from "@/lib/gyms";
 import { GET as recordatorio } from "@/app/api/cron/recordatorio-clase/route";
 import { GET as despues } from "@/app/api/cron/despues-clase/route";
 
@@ -137,6 +140,58 @@ describe("correos de clase — nunca a quien canceló", () => {
     ]);
     (getAllClasesConFecha as ReturnType<typeof vi.fn>).mockResolvedValue([
       clase(new Date(Date.now() + 27 * 60 * 60_000)),
+    ]);
+
+    await recordatorio(fakeRequest());
+
+    expect(sendCancellationWindowReminderEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("experiencias — se pueden cancelar sin costo hasta 3 días antes", () => {
+  const GYM_EXP = { name: "Experiencias UNIQUE", lat: null, lng: null, address: "" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.CRON_SECRET = "s";
+    (filterReservationsDetailForClase as ReturnType<typeof vi.fn>).mockReturnValue(RESERVAS);
+    (getGymById as ReturnType<typeof vi.fn>).mockResolvedValue(GYM_EXP);
+  });
+
+  it("75h antes: avisa que todavía puede cancelar, con el plazo de 3 días", async () => {
+    // Experiencia el sáb 16 ene a las 6:30 a. m. Bogotá (11:30 UTC), 75h desde ahora.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-13T08:30:00.000Z"));
+    (getAllClasesConFecha as ReturnType<typeof vi.fn>).mockResolvedValue([
+      clase(new Date("2027-01-16T11:30:00.000Z")),
+    ]);
+
+    await recordatorio(fakeRequest());
+    vi.useRealTimers();
+
+    expect(sendCancellationWindowReminderEmail).toHaveBeenCalledTimes(1);
+    const params = (sendCancellationWindowReminderEmail as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(params.experiencia).toBe(true);
+    expect(params.limiteCancelacion).toMatch(/13 de enero a las 6:30/);
+    expect(sendPushNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "¡Se acerca tu experiencia! 💚" })
+    );
+  });
+
+  it("27h antes: a una experiencia ya no le manda el aviso (el plazo se cerró hace 2 días)", async () => {
+    (getAllClasesConFecha as ReturnType<typeof vi.fn>).mockResolvedValue([
+      clase(new Date(Date.now() + 27 * 60 * 60_000)),
+    ]);
+
+    await recordatorio(fakeRequest());
+
+    expect(sendCancellationWindowReminderEmail).not.toHaveBeenCalled();
+  });
+
+  it("75h antes: a una clase normal no le manda nada", async () => {
+    (getGymById as ReturnType<typeof vi.fn>).mockResolvedValue({ name: "RING", lat: null, lng: null, address: "" });
+    (getAllClasesConFecha as ReturnType<typeof vi.fn>).mockResolvedValue([
+      clase(new Date(Date.now() + 75 * 60 * 60_000)),
     ]);
 
     await recordatorio(fakeRequest());

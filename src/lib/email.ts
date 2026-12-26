@@ -130,21 +130,27 @@ export async function sendCancellationWindowReminderEmail(params: {
   gimnasio: string | null;
   mapsUrl: string | null;
   limiteCancelacion: string;
+  /** Experiencia UNIQUE: el aviso llega ~3 días antes y el plazo para
+   * cancelar sin costo es de 3 días, no de 24h. */
+  experiencia?: boolean;
 }): Promise<void> {
+  const exp = params.experiencia === true;
   const html = `
     <div style="font-family: sans-serif;">
       <p style="text-align:center;font-size:28px;font-weight:800;color:#063009;margin:0 0 24px;">UNIQUE</p>
-      <p style="font-size:18px;font-weight:800;color:#ff4f3f;margin:0 0 20px;">¡MAÑANA NOS VEMOS!</p>
+      <p style="font-size:18px;font-weight:800;color:#ff4f3f;margin:0 0 20px;">${exp ? "¡SE ACERCA TU EXPERIENCIA!" : "¡MAÑANA NOS VEMOS!"}</p>
       <p>¡Hola, ${escapeHtml(params.nombre)}!</p>
-      <p>Ya casi es tu clase de <strong>${escapeHtml(params.clase)}</strong>${params.gimnasio ? ` en <strong>${escapeHtml(params.gimnasio)}</strong>` : ""} y te estamos esperando. Quedó para el <strong>${escapeHtml(params.fechaLarga)}</strong> a las <strong>${escapeHtml(params.hora)}</strong>.</p>
+      ${exp
+        ? `<p>Ya casi es tu experiencia <strong>${escapeHtml(params.clase)}</strong> y te estamos esperando. Quedó para el <strong>${escapeHtml(params.fechaLarga)}</strong> a las <strong>${escapeHtml(params.hora)}</strong>. Los detalles del plan te llegan a este correo.</p>`
+        : `<p>Ya casi es tu clase de <strong>${escapeHtml(params.clase)}</strong>${params.gimnasio ? ` en <strong>${escapeHtml(params.gimnasio)}</strong>` : ""} y te estamos esperando. Quedó para el <strong>${escapeHtml(params.fechaLarga)}</strong> a las <strong>${escapeHtml(params.hora)}</strong>.</p>
       <p style="font-weight:700;color:#063009;margin:20px 0 8px;">Para que la disfrutes al máximo:</p>
       <ul style="margin:0 0 16px;padding-left:20px;">
         <li>Llega unos 10 minutos antes para instalarte con calma.</li>
         <li>Lleva tu botella de agua y ropa cómoda.</li>
         <li>Si tienes alguna molestia o lesión, cuéntaselo al instructor antes de empezar.</li>
       </ul>
-      ${params.mapsUrl ? `<p><a href="${params.mapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#ff4f3f;font-weight:700;">Cómo llegar</a></p>` : ""}
-      <p><strong>Recuerda que si te salió algún imprevisto, todavía puedes cancelar tu clase sin que se te cobren los créditos hasta 24 horas antes (el ${escapeHtml(params.limiteCancelacion)}), desde <a href="https://www.uniqueappcol.com/mis-reservas" target="_blank" rel="noopener noreferrer" style="color:#ff4f3f;">Mis reservas</a> o la app.</strong></p>
+      ${params.mapsUrl ? `<p><a href="${params.mapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#ff4f3f;font-weight:700;">Cómo llegar</a></p>` : ""}`}
+      <p><strong>Recuerda que si te salió algún imprevisto, todavía puedes cancelar ${exp ? "tu experiencia" : "tu clase"} sin que se te cobren los créditos hasta ${exp ? "3 días" : "24 horas"} antes (el ${escapeHtml(params.limiteCancelacion)}), desde <a href="https://www.uniqueappcol.com/mis-reservas" target="_blank" rel="noopener noreferrer" style="color:#ff4f3f;">Mis reservas</a> o la app.</strong></p>
       <p><strong>Acá estamos pendientes para que puedas disfrutar al máximo tu experiencia UNIQUE.</strong></p>
       <p>Equipo UNIQUE</p>
     </div>
@@ -152,7 +158,7 @@ export async function sendCancellationWindowReminderEmail(params: {
 
   await sendEmail({
     to: [params.userEmail],
-    subject: `¡Mañana nos vemos en ${params.clase}! 💚`,
+    subject: exp ? `¡Se acerca tu experiencia ${params.clase}! 💚` : `¡Mañana nos vemos en ${params.clase}! 💚`,
     html,
   });
 }

@@ -324,11 +324,11 @@ export const en: Dictionary = {
     calificasteClase: (comentario: string) => `You rated this class: ${comentario}`,
     cancelar: {
       cancelada: (refunded: boolean) =>
-        refunded ? "Cancelled — credits refunded." : "Cancelled, no refund (less than 24h).",
+        refunded ? "Cancelled — credits refunded." : "Cancelled, no refund (past the deadline).",
       cancelando: "Cancelling…",
       cancelarReserva: "Cancel booking",
       cancelarTardeTitulo: "Are you sure you want to cancel?",
-      cancelarTardeTexto: "Since it's less than 24 hours before the class, your credits won't be refunded.",
+      cancelarTardeTexto: "The free cancellation window has passed, so your credits won't be refunded.",
       noCancelar: "Don't cancel",
       siCancelar: "Yes, cancel",
     },

@@ -201,11 +201,17 @@ function ClaseCard({
               {formatFechaLarga(clase.fecha, locale)}
             </span>
           )}
-          {clase.premium && (
+          {clase.premium ? (
             <span className="absolute right-3 top-3 rounded-full bg-move-coral px-3 py-1 font-heading text-xs font-extrabold uppercase tracking-wider text-white">
               Premium
             </span>
-          )}
+          ) : mostrarFotos ? (
+            // Experiencias que se pagan solo con créditos: "de comunidad",
+            // para distinguirlas de las Premium (créditos + plata).
+            <span className="absolute right-3 top-3 rounded-full bg-move-lime px-3 py-1 font-heading text-xs font-extrabold uppercase tracking-wider text-move-green">
+              Comunidad
+            </span>
+          ) : null}
         </button>
       )}
       {fotoAbierta && (
@@ -227,9 +233,13 @@ function ClaseCard({
           {!clase.proximamente && <CuposAviso cuposDisponibles={clase.cuposDisponibles} t={t} />}
           {mostrarFotos && (
             <div className="mt-2 flex flex-wrap gap-2">
-              {clase.premium && (
+              {clase.premium ? (
                 <span className="rounded-full bg-move-coral px-3 py-1 font-heading text-xs font-bold text-white">
                   Premium · créditos + plata
+                </span>
+              ) : (
+                <span className="rounded-full bg-move-lime px-3 py-1 font-heading text-xs font-bold text-move-green">
+                  Experiencia de comunidad · con tus créditos
                 </span>
               )}
               {!clase.proximamente && !clase.linkExterno && clase.cuposDisponibles > 2 && (
